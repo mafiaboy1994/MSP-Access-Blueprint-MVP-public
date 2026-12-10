@@ -223,7 +223,7 @@ A .NET engine becomes worthwhile when the project adds a trusted CLI, server-sid
 
 `npm run build` produces static files in `dist/`. The relative asset paths support hosting at a site root or under a GitHub Pages repository path.
 
-- GitHub Pages hosts the public demo. Maintainers run **Publish public demo** manually from `main`.
+- GitHub Pages hosts the public demo. **Publish public demo** runs automatically on pushes to `main` and can also be run manually.
 - Azure App Service hosts the invite-only preview through Microsoft Entra. It is currently stopped on Free F1. CI attempts to deploy the preview only on a push to `main` with `AZURE_PREVIEW_ENABLED` set to `true`.
 
 See the [hosting guide](docs/hosting.md) for publishing and preview operations.
@@ -239,7 +239,7 @@ docs/provider-limitations.md reviewed product constraints and sources
 docs/architecture.md        scope and design decisions
 docs/hosting.md             static builds and Azure App Service ZIP deployment
 .github/workflows/ci.yml    CI checks and optional Azure preview deployment
-.github/workflows/pages.yml manual GitHub Pages publication
+.github/workflows/pages.yml GitHub Pages publication from main
 ```
 
 ## Project policy

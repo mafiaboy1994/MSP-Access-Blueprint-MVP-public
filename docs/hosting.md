@@ -6,7 +6,7 @@ The production build contains HTML, JavaScript, CSS and fictional samples. The b
 
 | Site | Availability | Publication |
 | --- | --- | --- |
-| Public demo | GitHub Pages | Run **Publish public demo** manually on `main`. |
+| Public demo | GitHub Pages | **Publish public demo** runs on pushes to `main` and can also be run manually. |
 | Invite-only preview | Azure App Service on Free F1, currently stopped | A push to `main` can deploy when `AZURE_PREVIEW_ENABLED` is `true`. Microsoft Entra sign-in controls access to the running site. |
 
 ## Build the site locally
@@ -63,7 +63,7 @@ The CI workflow can deploy the exact build that passed type checking and tests o
 
 3. When you want to resume automatic preview deployments, start the Web App, verify the Entra access controls above, and set the repository variable `AZURE_PREVIEW_ENABLED` to `true` under **Variables**. After the next push to `main`, check **Deploy to Azure preview** in the **CI** run and verify the site using the HTTPS **Default domain**. [GitHub Actions variables](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables)
 
-To pause automatic deployments, set `AZURE_PREVIEW_ENABLED` to `false` or remove it. Use App Service controls to stop or start the Web App separately. CI checks and manual GitHub Pages publication can continue while the preview is stopped.
+To pause automatic deployments, set `AZURE_PREVIEW_ENABLED` to `false` or remove it. Use App Service controls to stop or start the Web App separately. CI checks and GitHub Pages publication can continue while the preview is stopped.
 
 ## Azure App Service on Linux
 
@@ -82,5 +82,5 @@ Azure Static Web Apps can build and serve the frontend using `npm run build` wit
 GitHub Pages can serve `dist/` through a separate GitHub Actions deployment workflow. A personal GitHub Pro account can publish Pages from a private repository, with the site publicly accessible. Restricting a Pages site to repository readers requires a private or internal repository owned by an eligible GitHub Enterprise Cloud organisation. For private hosting from a personal repository, use [Azure App Service with Microsoft Entra sign-in](#azure-app-service-on-windows). [GitHub Pages availability](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages) · [GitHub Pages access control](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/about-privately-published-github-pages-sites) · [Vite on GitHub Pages](https://vite.dev/guide/static-deploy.html#github-pages)
 
 1. After making the repository public, choose **Settings → Pages → Build and deployment → Source → GitHub Actions**. [Choose a Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-2. Open **Actions → Publish public demo → Run workflow** and select `main`. The workflow tests and builds the app, uploads `dist/`, and publishes it to the `github-pages` environment. Run it again when you want to update the public demo. [Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+2. Push to `main` to publish the public demo automatically, or open **Actions → Publish public demo → Run workflow** and select `main` to publish manually. The workflow tests and builds the app, uploads `dist/`, and publishes it to the `github-pages` environment. [Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 3. Find the public URL in **Settings → Pages** after the workflow succeeds. Each site has its own browser storage, so use YAML or JSON export and import to move a blueprint between them.
