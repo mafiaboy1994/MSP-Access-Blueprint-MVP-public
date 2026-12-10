@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build static site
+        run: npm run build
+      - name: Package the Azure preview
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_PREVIEW_ENABLED == 'true'
+        working-directory: dist
+        run: zip -qr ../azure-preview.zip .
+      - name: Upload the tested build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_PREVIEW_ENABLED == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: azure-preview
+          path: azure-preview.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-preview:
+    name: Deploy to Azure preview
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_PREVIEW_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: azure-private-preview
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the tested build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: azure-preview
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_PREVIEW_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_PREVIEW_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_PREVIEW_SUBSCRIPTION_ID }}
+      - name: Deploy the current main build to the protected Web App
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AZURE_WEBAPP_ID: ${{ secrets.AZURE_PREVIEW_WEBAPP_ID }}
+        shell: bash
+        run: |
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "Skipping deployment because main has advanced."
+            exit 0
+          fi
+
+          auth_required="$(az rest --method get \
+            --url "https://management.azure.com${AZURE_WEBAPP_ID}/config/authsettingsV2/list?api-version=2025-05-01" \
+            --query 'properties.platform.enabled && properties.globalValidation.requireAuthentication' \
+            --only-show-errors --output tsv)"
+          if [[ "${auth_required,,}" != "true" ]]; then
+            echo "::error::Enable required App Service authentication before deploying this preview."
+            exit 1
+          fi
+
+          az webapp deploy --ids "$AZURE_WEBAPP_ID" --src-path azure-preview.zip --type zip --only-show-errors --output none
+

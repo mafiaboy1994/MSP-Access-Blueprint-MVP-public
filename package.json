@@ -1,0 +1,34 @@
+{
+  "name": "msp-access-blueprint",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A local-first access model designer for Microsoft cloud service providers.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "refresh:roles": "node scripts/refresh-role-catalogues.mjs",
+    "typecheck": "tsc -b --pretty false",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/react": "^19.2.5",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.4",
+    "vitest": "^4.0.15"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
+

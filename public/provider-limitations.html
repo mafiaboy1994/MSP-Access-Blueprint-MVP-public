@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Provider limitations · MSP Access Blueprint</title>
+  <style>
+    body{font:16px/1.65 system-ui,sans-serif;color:#213536;background:#f4f6f2;margin:0}main{max-width:760px;margin:48px auto;padding:32px;background:#fff;border:1px solid #dfe6df;border-radius:14px}h1,h2{color:#0d4f51;line-height:1.2}h1{font-size:28px}h2{font-size:19px;margin-top:30px}p,li{color:#536867}a{color:#0d6665}code{background:#edf3ef;padding:2px 5px;border-radius:4px}.note{padding:12px 14px;background:#fff4d9;border-left:3px solid #a96508}footer{border-top:1px solid #dfe6df;margin-top:32px;padding-top:18px;font-size:13px;color:#738380}
+  </style>
+</head>
+<body><main>
+  <h1>Provider limitations</h1>
+  <p class="note"><strong>Review basis only.</strong> Last reviewed 4 December 2026. Re-check current primary documentation before using an export.</p>
+  <h2>Entra groups and PIM</h2>
+  <ul><li>Role-assignable groups require assigned membership, do not support active nested groups and have a documented 500-group tenant limit. <a href="https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept">Microsoft Learn</a></li><li>Dynamic groups cannot be managed by PIM for Groups. <a href="https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-discover-groups">Microsoft Learn</a></li></ul>
+  <h2>GDAP</h2>
+  <p>Partner Center documents a maximum of 100 security groups per customer. This app models a reusable plan, not a customer relationship. <a href="https://learn.microsoft.com/en-us/partner-center/gdap-assign-azure-ad-roles">Microsoft Learn</a></p>
+  <p>The designer flags GDAP-mapped groups with nested members. Verify access for the intended customer workloads, including after PIM activation and expiry. <a href="https://learn.microsoft.com/en-us/partner-center/customers/gdap-faq">Partner Center GDAP FAQ</a></p>
+  <h2>CIPP</h2>
+  <p>Custom-role names are descriptive intent and are not queried or written to CIPP. <a href="https://docs.cipp.app/user-documentation/tenant/gdap-management/roles">CIPP role mapping documentation</a></p>
+  <h2>Azure Lighthouse</h2>
+  <ul><li>Owner, custom roles and roles with <code>DataActions</code> are unsupported. The limited User Access Administrator scenario is not emitted by this MVP. <a href="https://learn.microsoft.com/en-us/azure/lighthouse/concepts/tenants-users-roles">Microsoft Learn</a></li><li>Eligible authorizations require public cloud and a suitable PIM licence, allow 30 minutes to 8 hours, require standing read access, and need consistent policies for the same role. <a href="https://learn.microsoft.com/en-us/azure/lighthouse/how-to/create-eligible-authorizations">Microsoft Learn</a></li><li>The export is subscription-scoped, contains placeholder principal IDs and never deploys itself.</li></ul>
+  <footer>The full, version-controlled rationale is in <code>docs/provider-limitations.md</code> in the repository.</footer>
+</main></body>
+</html>
+
