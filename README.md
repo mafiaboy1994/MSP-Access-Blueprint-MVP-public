@@ -221,9 +221,12 @@ A .NET engine becomes worthwhile when the project adds a trusted CLI, server-sid
 
 ## Static hosting
 
-`npm run build` produces static files in `dist/`. The relative asset paths support hosting at a site root or under a GitHub Pages repository path. CI tests and builds the site. Deployment is configured separately.
+`npm run build` produces static files in `dist/`. The relative asset paths support hosting at a site root or under a GitHub Pages repository path.
 
-For a private preview, Azure App Service can require Microsoft Entra sign-in and limit access to approved testers. GitHub Pages site visibility is independent of repository visibility. A private Pages site requires an eligible GitHub Enterprise Cloud organisation. [Hosting guide](docs/hosting.md) · [GitHub Pages access control](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/about-privately-published-github-pages-sites)
+- GitHub Pages hosts the public demo. Maintainers run **Publish public demo** manually from `main`.
+- Azure App Service hosts the invite-only preview through Microsoft Entra. It is currently stopped on Free F1. CI attempts to deploy the preview only on a push to `main` with `AZURE_PREVIEW_ENABLED` set to `true`.
+
+See the [hosting guide](docs/hosting.md) for publishing and preview operations.
 
 ## Repository map
 
@@ -235,7 +238,8 @@ public/samples/             downloadable fictional data
 docs/provider-limitations.md reviewed product constraints and sources
 docs/architecture.md        scope and design decisions
 docs/hosting.md             static builds and Azure App Service ZIP deployment
-.github/workflows/ci.yml    build/test checks only
+.github/workflows/ci.yml    CI checks and optional Azure preview deployment
+.github/workflows/pages.yml manual GitHub Pages publication
 ```
 
 ## Project policy

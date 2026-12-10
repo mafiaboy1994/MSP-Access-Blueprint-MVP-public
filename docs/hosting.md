@@ -2,6 +2,13 @@
 
 The production build contains HTML, JavaScript, CSS and fictional samples. The browser runs the designer, validates the blueprint and generates downloads. A static host serves the files from `dist/`. Use a dedicated site for the app.
 
+## Project hosting
+
+| Site | Availability | Publication |
+| --- | --- | --- |
+| Public demo | GitHub Pages | Run **Publish public demo** manually on `main`. |
+| Invite-only preview | Azure App Service on Free F1, currently stopped | A push to `main` can deploy when `AZURE_PREVIEW_ENABLED` is `true`. Microsoft Entra sign-in controls access to the running site. |
+
 ## Build the site locally
 
 From the repository root with Node.js 22.12 or a later 22.x release installed:
@@ -54,7 +61,9 @@ The CI workflow can deploy the exact build that passed type checking and tests o
    | `AZURE_PREVIEW_SUBSCRIPTION_ID` | Subscription ID of the Web App |
    | `AZURE_PREVIEW_WEBAPP_ID` | Full Web App resource ID, available from `az webapp show --query id` |
 
-3. Under **Variables**, add the repository variable `AZURE_PREVIEW_ENABLED` with value `true`. The next push to `main` will run the **CI** workflow. Open the run under **Actions** and check **Deploy to Azure preview**. Verify the deployed app using the HTTPS **Default domain**. [GitHub Actions variables](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables)
+3. When you want to resume automatic preview deployments, start the Web App, verify the Entra access controls above, and set the repository variable `AZURE_PREVIEW_ENABLED` to `true` under **Variables**. After the next push to `main`, check **Deploy to Azure preview** in the **CI** run and verify the site using the HTTPS **Default domain**. [GitHub Actions variables](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables)
+
+To pause automatic deployments, set `AZURE_PREVIEW_ENABLED` to `false` or remove it. Use App Service controls to stop or start the Web App separately. CI checks and manual GitHub Pages publication can continue while the preview is stopped.
 
 ## Azure App Service on Linux
 
@@ -74,4 +83,4 @@ GitHub Pages can serve `dist/` through a separate GitHub Actions deployment work
 
 1. After making the repository public, choose **Settings → Pages → Build and deployment → Source → GitHub Actions**. [Choose a Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 2. Open **Actions → Publish public demo → Run workflow** and select `main`. The workflow tests and builds the app, uploads `dist/`, and publishes it to the `github-pages` environment. Run it again when you want to update the public demo. [Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
-3. Find the public URL in **Settings → Pages** after the workflow succeeds. The Azure workflow continues to deploy the separate Entra-protected preview. Each site has its own browser storage, so use YAML or JSON export and import to move a blueprint between them.
+3. Find the public URL in **Settings → Pages** after the workflow succeeds. Each site has its own browser storage, so use YAML or JSON export and import to move a blueprint between them.
