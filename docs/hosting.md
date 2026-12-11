@@ -87,4 +87,6 @@ GitHub Pages can serve `dist/` through a separate GitHub Actions deployment work
 2. Push to `main` to publish the public demo automatically, or open **Actions → Publish public demo → Run workflow** and select `main` to publish manually. The workflow tests and builds the app, uploads `dist/`, and publishes it to the `github-pages` environment. [Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 3. Find the public URL in **Settings → Pages** after the workflow succeeds. Each site has its own browser storage, so use YAML or JSON export and import to move a blueprint between them.
 
+For changes developed on `dev`, open a pull request into `main`. CI checks the app version on the pull request. GitHub Pages publishes after the merge updates `main`. See [Versioning](../CONTRIBUTING.md#versioning).
+
 Manage the public demo hostname under **Settings → Pages → Custom domain**. GitHub ignores the repository's `CNAME` file when Pages publishes through a custom Actions workflow. [GitHub Pages custom domain troubleshooting](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/troubleshooting-custom-domains-and-github-pages#cname-errors)
