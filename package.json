@@ -1,7 +1,7 @@
 {
   "name": "msp-access-blueprint",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "A local-first access model designer for Microsoft cloud service providers.",
   "scripts": {
@@ -10,8 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "refresh:roles": "node scripts/refresh-role-catalogues.mjs",
+    "version:check": "node scripts/check-version.mjs",
     "typecheck": "tsc -b --pretty false",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run version:check && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "js-yaml": "^4.1.1",
@@ -31,4 +32,3 @@
     "node": ">=20.19"
   }
 }
-

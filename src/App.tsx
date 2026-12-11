@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { version as appVersion } from "../package.json";
 import {
   ACCESS_LEVELS,
   GDAP_ROLES,
@@ -702,7 +703,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className={`app-header ${activeBlueprint ? "" : "app-header-welcome"}`}>
-        <div className="brand"><LogoMark /><div><strong>MSP Access Blueprint</strong><span>Community preview · v0.1</span></div></div>
+        <div className="brand"><LogoMark /><div><strong>MSP Access Blueprint</strong><span>Community preview · v{appVersion}</span></div></div>
         {activeBlueprint && <nav className="view-switch" aria-label="Workspace view">
           {workspaceViews.map(([id, label]) => <button type="button" key={id} aria-pressed={view === id}
             className={view === id ? "active" : ""} onClick={() => setView(id)}>{label}</button>)}
