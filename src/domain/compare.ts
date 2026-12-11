@@ -60,6 +60,7 @@ function snapshot(blueprint: Blueprint): Map<string, Entry> {
         Type: group.groupType === "security" ? "Security" : "Microsoft 365",
         Membership: group.membershipType,
         "Role assignability": enabled(group.roleAssignable),
+        ...(group.partnerCenterRole && { "Partner Center role": group.partnerCenterRole }),
         "Nested groups": refs(group.nestedGroupIds, groupNames),
         "Direct staff eligibility": audience && audience !== "nested-only"
           ? {
@@ -67,12 +68,20 @@ function snapshot(blueprint: Blueprint): Map<string, Entry> {
             label: describeStaffEligibility(audience, assurances)
           }
           : describeStaffEligibility(audience, assurances),
-        "PIM for Groups": enabled(group.pim.enabled),
+        "PIM for Groups": group.pim.policyUnrecorded ? "Policy unrecorded" : enabled(group.pim.enabled),
         ...(group.pim.enabled && {
           "Group activation duration": `${group.pim.activationHours} h`,
           "Group approval": required(group.pim.requireApproval),
           "Group MFA": required(group.pim.requireMfa),
-          "Group justification": required(group.pim.requireJustification)
+          "Group justification": required(group.pim.requireJustification),
+          ...(group.pim.requireTicket !== undefined && { "Group ticket": required(group.pim.requireTicket) }),
+          ...(group.pim.eligibilityDays !== undefined && { "Group eligibility duration": `${group.pim.eligibilityDays} days` }),
+          ...(group.pim.approverGroupId && { "Group approvers": refs([group.pim.approverGroupId], groupNames) }),
+          ...(group.pim.approvalTimeoutDays !== undefined && { "Approval deadline": `${group.pim.approvalTimeoutDays} days` }),
+          ...(group.pim.requireApproverJustification !== undefined && { "Approver justification": required(group.pim.requireApproverJustification) }),
+          ...(group.pim.allowPermanentEligibility !== undefined && { "Allow permanent eligibility": enabled(group.pim.allowPermanentEligibility) }),
+          ...(group.pim.allowPermanentActiveAssignment !== undefined && { "Allow permanent active assignment": enabled(group.pim.allowPermanentActiveAssignment) }),
+          ...(group.pim.activeAssignmentDays !== undefined && { "Active assignment limit": `${group.pim.activeAssignmentDays} days` })
         })
       }
     });
@@ -98,6 +107,7 @@ function snapshot(blueprint: Blueprint): Map<string, Entry> {
             [mapping.provider === "GDAP" ? "Role template ID" : "Role definition ID"]: mapping.roleDefinitionId
           }),
           ...(mapping.access && { Access: mapping.access }),
+          ...(mapping.delegatedRoleDefinitionIds && { "Managed identity role definitions": mapping.delegatedRoleDefinitionIds.join(", ") }),
           ...(mapping.access === "eligible" && mapping.policy && {
             "Activation duration": `${mapping.policy.maximumActivationHours} h`,
             Approval: required(mapping.policy.requireApproval),
@@ -148,6 +158,11 @@ function snapshot(blueprint: Blueprint): Map<string, Entry> {
           value: profile.accessPolicyId ?? "",
           label: policies.find(({ id }) => id === profile.accessPolicyId)?.name || profile.accessPolicyId || "No policy selected"
         },
+        "Access selection": profile.accessSelection ? "Explicit selection" : "Inherit base access",
+        ...(profile.accessSelection && {
+          "Included personas": refs(profile.accessSelection.personaIds, personaNames),
+          "Included mappings": refs(profile.accessSelection.mappings.map(mappingKey), mappingNames)
+        }),
         "Excluded personas": refs(profile.excludedPersonaIds, personaNames),
         "Excluded mappings": refs(profile.excludedMappings.map(mappingKey), mappingNames)
       }

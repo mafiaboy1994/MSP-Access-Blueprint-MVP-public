@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { describeStaffEligibility, groupStaffEligibility, listStaffAssurances } from "./domain/access-policies";
+import { customerIncludesPersona } from "./domain/customers";
 import { accessDescription, listPersonaMappings } from "./domain/mappings";
 import type { PersonaDraft } from "./domain/persona-starters";
 import { describeGroupPim } from "./domain/report";
@@ -64,7 +65,7 @@ export default function WorkloadDialog({ blueprint, persona, groupPrefix, onClos
   const existingIssues = useMemo(() => validateBlueprint(blueprint), [blueprint]);
   const findings: ValidationIssue[] = proposed !== blueprint ? addedValidationIssues(existingIssues, validateBlueprint(proposed)) : [];
   const hasErrors = findings.some(({ severity }) => severity === "error");
-  const customers = blueprint.customerProfiles?.filter(({ excludedPersonaIds }) => !excludedPersonaIds.includes(persona.id)) ?? [];
+  const customers = blueprint.customerProfiles?.filter((profile) => customerIncludesPersona(profile, persona.id)) ?? [];
 
   return <dialog ref={dialog} className={`persona-dialog${reviewing ? " persona-dialog-review" : ""}`}
     aria-labelledby="workload-dialog-title" aria-describedby="workload-dialog-description" onClose={onClose}>
@@ -88,7 +89,7 @@ export default function WorkloadDialog({ blueprint, persona, groupPrefix, onClos
               : <p>Edit the new groups, PIM settings, and role mappings before adding them.</p>}
             {customers.length > 0 && <details>
               <summary>{customers.length} customer {customers.length === 1 ? "profile includes" : "profiles include"} this persona</summary>
-              <p>Those profiles will inherit the new mappings. Review customer policies and exclusions in Customers.</p>
+              <p>Profiles with explicit access require you to select the new mappings in Customers. Profiles that inherit base access include the new mappings automatically.</p>
               <ul>{customers.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>
             </details>}
             {proposed === blueprint && <p role="status">{sharedGroup ? "This persona already has the workload mapping on this group." : "Add a role mapping to continue."}</p>}

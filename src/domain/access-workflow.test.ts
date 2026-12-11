@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareBlueprints } from "./compare";
-import { resolveCustomerBlueprint, sharedAccessFindings } from "./customers";
+import { createCustomerBlueprintExport, explicitCustomerAccess, resolveCustomerBlueprint, sharedAccessFindings } from "./customers";
 import { unlinkGroup } from "./groups";
 import { createLighthouseTemplate } from "./lighthouse";
 import { groupUsage } from "./mappings";
@@ -59,6 +59,28 @@ describe("access review workflow", () => {
     expect(unlinked.groups).toContainEqual(blueprint.groups.find(({ id }) => id === groupId));
     expect(groupUsage(unlinked, groupId)).toEqual([{ persona: engineering, mappings: expect.any(Array) }]);
     expect(sharedAccessFindings(unlinked, profile)).toEqual([]);
+  });
+
+  it("keeps explicit customer selections closed to new and changed grants and flags shared paths", () => {
+    const blueprint = freshSample();
+    const profile = blueprint.customerProfiles![0];
+    const scoped = resolveCustomerBlueprint(blueprint, profile);
+    profile.accessSelection = explicitCustomerAccess(scoped.personas.filter(({ id }) => id !== "persona-soc"));
+    profile.excludedMappings = [];
+    const engineering = blueprint.personas.find(({ id }) => id === "persona-cloud-engineering")!;
+    const reader = engineering.lighthouse[0];
+    const soc = blueprint.personas.find(({ id }) => id === "persona-soc")!;
+    const group = blueprint.groups.find(({ id }) => id === reader.groupId)!;
+    group.nestedGroupIds.push(soc.groupIds[0]);
+    expect(sharedAccessFindings(blueprint, profile)).toContainEqual(expect.stringContaining("Lighthouse Reader"));
+    const exportModel = createCustomerBlueprintExport(blueprint, profile);
+    expect(parseBlueprint(serializeBlueprint(exportModel, "yaml"))).toEqual(exportModel);
+    expect(resolveCustomerBlueprint(exportModel, exportModel.customerProfiles![0]).personas).toEqual(exportModel.personas);
+
+    Object.assign(reader, { ...engineering.lighthouse[1], id: reader.id });
+    const review = buildAccessReview(blueprint, profile);
+    expect(review.model.personas.find(({ id }) => id === engineering.id)?.lighthouse).toEqual([]);
+    expect(review.findings).toContainEqual(expect.objectContaining({ title: "Customer overrides reference removed items" }));
   });
 
   it("reports customer access and PIM, escaping names from imported files", () => {

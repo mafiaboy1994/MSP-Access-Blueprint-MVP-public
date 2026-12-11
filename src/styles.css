@@ -202,8 +202,12 @@ h1, h2, h3, .brand strong { font-family: Inter, ui-sans-serif, system-ui, sans-s
 .starting-profile { display: flex; flex-direction: column; align-items: flex-start; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .starting-profile h2 { margin-bottom: 6px; font-size: 17px; color: var(--ink); }
 .starting-profile p, .starting-profile ul { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.starting-profile p strong { color: var(--ink); }
 .starting-profile ul { padding-left: 18px; }
 .starting-profile .button { margin-top: auto; }
+.profile-coverage { margin-top: 16px; }
+.profile-coverage summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.profile-coverage .review-table-wrap { margin-top: 8px; }
 .profile-dialog { width: min(840px, calc(100% - 24px)); }
 .profile-dialog .starting-profile { background: var(--surface-soft); }
 .profile-dialog-actions { flex-wrap: wrap; }
@@ -392,8 +396,9 @@ textarea { resize: vertical; }
 .gdap-checklist-findings { padding: 10px 12px; border-radius: 8px; background: var(--amber-bg); }
 .gdap-checklist-findings ul { margin: 8px 0 0; padding-left: 20px; }
 .gdap-checklist-findings li + li { margin-top: 4px; }
-.gdap-checklist-section { min-width: 0; margin: 18px 0 0; padding: 5px 12px 8px; border: 1px solid var(--line); border-radius: 9px; }
-.gdap-checklist-section legend { padding: 0 5px; font-size: 13px; font-weight: 750; }
+.gdap-checklist-section { min-width: 0; margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.gdap-checklist-section summary { cursor: pointer; font-size: 13px; font-weight: 750; }
+.checklist-section-count { margin-left: 6px; color: var(--muted); font-weight: 400; }
 .gdap-checklist-item { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .gdap-checklist-item input { margin: 3px 0 0; accent-color: var(--brand); }
 .gdap-checklist-item small { display: block; color: var(--muted); }

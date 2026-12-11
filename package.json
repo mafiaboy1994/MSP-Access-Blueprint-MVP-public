@@ -1,7 +1,7 @@
 {
   "name": "msp-access-blueprint",
   "private": true,
-  "version": "0.2.2",
+  "version": "1.0.0",
   "type": "module",
   "description": "A local-first access model designer for Microsoft cloud service providers.",
   "scripts": {

@@ -1,5 +1,5 @@
 import { dump, load } from "js-yaml";
-import { ACCESS_LEVELS, API_VERSION, BLUEPRINT_KIND, STAFF_AUDIENCES, type Blueprint } from "./types";
+import { ACCESS_LEVELS, API_VERSION, BLUEPRINT_KIND, LEGACY_API_VERSION, STAFF_AUDIENCES, type Blueprint } from "./types";
 
 export type BlueprintFormat = "json" | "yaml";
 
@@ -20,14 +20,18 @@ export function parseBlueprint(source: string, fileName = "blueprint.yaml"): Blu
     const detail = error instanceof Error ? error.message : "Unknown syntax error";
     throw new Error(`Could not parse ${fileName}: ${detail}`);
   }
-  assertBlueprint(candidate);
-  return structuredClone(candidate);
+  const migrated = candidate && typeof candidate === "object" && !Array.isArray(candidate) &&
+    "apiVersion" in candidate && candidate.apiVersion === LEGACY_API_VERSION
+    ? { ...candidate, apiVersion: API_VERSION }
+    : candidate;
+  assertBlueprint(migrated);
+  return structuredClone(migrated);
 }
 
-export function assertBlueprint(candidate: unknown): asserts candidate is Blueprint {
+function assertBlueprint(candidate: unknown): asserts candidate is Blueprint {
   if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) throw new Error("Blueprint must be a JSON or YAML object.");
   const value = candidate as Record<string, unknown>;
-  if (value.apiVersion !== API_VERSION) throw new Error(`Expected apiVersion ${API_VERSION}.`);
+  if (value.apiVersion !== API_VERSION) throw new Error(`Expected apiVersion ${API_VERSION} or ${LEGACY_API_VERSION}.`);
   if (value.kind !== BLUEPRINT_KIND) throw new Error(`Expected kind ${BLUEPRINT_KIND}.`);
   const record = (input: unknown, path: string): Record<string, unknown> => {
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(`${path} must be an object.`);
@@ -99,6 +103,18 @@ export function assertBlueprint(candidate: unknown): asserts candidate is Bluepr
     boolean(pim.requireApproval, `${path}.pim.requireApproval`);
     boolean(pim.requireMfa, `${path}.pim.requireMfa`);
     boolean(pim.requireJustification, `${path}.pim.requireJustification`);
+    if (pim.requireTicket !== undefined) boolean(pim.requireTicket, `${path}.pim.requireTicket`);
+    if (pim.eligibilityDays !== undefined) number(pim.eligibilityDays, `${path}.pim.eligibilityDays`);
+    if (pim.approverGroupId !== undefined) string(pim.approverGroupId, `${path}.pim.approverGroupId`);
+    for (const key of ["approvalTimeoutDays", "activeAssignmentDays"] as const) {
+      if (pim[key] !== undefined) number(pim[key], `${path}.pim.${key}`);
+    }
+    for (const key of ["requireApproverJustification", "allowPermanentEligibility", "allowPermanentActiveAssignment", "policyUnrecorded"] as const) {
+      if (pim[key] !== undefined) boolean(pim[key], `${path}.pim.${key}`);
+    }
+    if (group.partnerCenterRole !== undefined && !["Admin agent", "Helpdesk agent"].some((role) => role === group.partnerCenterRole)) {
+      throw new Error(`${path}.partnerCenterRole is not supported.`);
+    }
   });
 
   value.personas.forEach((input, index) => {
@@ -131,6 +147,9 @@ export function assertBlueprint(candidate: unknown): asserts candidate is Bluepr
       string(assignment.groupId, `${assignmentPath}.groupId`);
       string(assignment.roleName, `${assignmentPath}.roleName`);
       string(assignment.roleDefinitionId, `${assignmentPath}.roleDefinitionId`);
+      if (assignment.delegatedRoleDefinitionIds !== undefined) {
+        stringArray(assignment.delegatedRoleDefinitionIds, `${assignmentPath}.delegatedRoleDefinitionIds`);
+      }
       if (!["permanent", "eligible"].includes(String(assignment.access))) throw new Error(`${assignmentPath}.access is not supported.`);
       if (assignment.accessPolicy !== undefined) {
         const policy = record(assignment.accessPolicy, `${assignmentPath}.accessPolicy`);
@@ -151,16 +170,25 @@ export function assertBlueprint(candidate: unknown): asserts candidate is Bluepr
       string(profile.description, `${path}.description`);
       if (profile.accessPolicyId !== undefined) string(profile.accessPolicyId, `${path}.accessPolicyId`);
       stringArray(profile.excludedPersonaIds, `${path}.excludedPersonaIds`);
-      if (!Array.isArray(profile.excludedMappings)) throw new Error(`${path}.excludedMappings must be an array.`);
-      profile.excludedMappings.forEach((input, mappingIndex) => {
-        const mappingPath = `${path}.excludedMappings[${mappingIndex}]`;
-        const mapping = record(input, mappingPath);
-        string(mapping.personaId, `${mappingPath}.personaId`);
-        string(mapping.id, `${mappingPath}.id`);
-        if (mapping.provider !== "CIPP" && mapping.provider !== "GDAP" && mapping.provider !== "Lighthouse") {
-          throw new Error(`${mappingPath}.provider is not supported.`);
-        }
-      });
+      const mappings = (input: unknown, mappingsPath: string, explicit = false) => {
+        if (!Array.isArray(input)) throw new Error(`${mappingsPath} must be an array.`);
+        input.forEach((entry, mappingIndex) => {
+          const mappingPath = `${mappingsPath}[${mappingIndex}]`;
+          const mapping = record(entry, mappingPath);
+          string(mapping.personaId, `${mappingPath}.personaId`);
+          string(mapping.id, `${mappingPath}.id`);
+          if (explicit) string(mapping.assignmentKey, `${mappingPath}.assignmentKey`);
+          if (mapping.provider !== "CIPP" && mapping.provider !== "GDAP" && mapping.provider !== "Lighthouse") {
+            throw new Error(`${mappingPath}.provider is not supported.`);
+          }
+        });
+      };
+      mappings(profile.excludedMappings, `${path}.excludedMappings`);
+      if (profile.accessSelection !== undefined) {
+        const selection = record(profile.accessSelection, `${path}.accessSelection`);
+        stringArray(selection.personaIds, `${path}.accessSelection.personaIds`);
+        mappings(selection.mappings, `${path}.accessSelection.mappings`, true);
+      }
     });
   }
 

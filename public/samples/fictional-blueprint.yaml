@@ -1,4 +1,4 @@
-apiVersion: accessblueprint.dev/v1alpha1
+apiVersion: accessblueprint.dev/v1
 kind: MSPAccessBlueprint
 metadata:
   name: aster-quay-access-model

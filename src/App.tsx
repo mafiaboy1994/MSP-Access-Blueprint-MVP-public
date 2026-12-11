@@ -36,6 +36,8 @@ import {
 } from "./domain";
 import { createBlankBlueprint, createManagedAzureBlueprint } from "./domain/blueprint-profiles";
 import { createTeamBasedBlueprint } from "./domain/team-based-profile";
+import { createGovernedBlueprint } from "./domain/governed-profile";
+import { createOperatingModelBlueprint } from "./domain/operating-model-profile";
 import { AppearanceSelect } from "./AppearanceSelect";
 import { loadSavedBlueprint, saveBlueprint } from "./blueprint-storage";
 import { BlueprintProfiles, startingProfiles, type StartingProfile } from "./BlueprintProfiles";
@@ -170,7 +172,7 @@ function GroupCard({
         <div className="group-avatar">G</div>
         <div>
           <strong>{group.name || "Unnamed group"}</strong>
-          <span>{group.roleAssignable ? "Role-assignable" : "Standard security group"}</span>
+          <span>{group.partnerCenterRole ? `Partner Center · ${group.partnerCenterRole}` : group.roleAssignable ? "Role-assignable" : "Standard security group"}</span>
         </div>
         {onUnlink
           ? <button type="button" className="icon-button" title="Unlink from this persona" aria-label={`Unlink ${group.name}`} onClick={onUnlink}>×</button>
@@ -229,8 +231,9 @@ function GroupCard({
         onChange={(staffEligibility) => onChange({ staffEligibility, staffAudience: undefined })} />}
       <div className="toggle-grid">
         <Toggle checked={group.roleAssignable} onChange={(roleAssignable) => onChange({ roleAssignable })} label="Assignable to Entra roles" />
-        <Toggle checked={group.pim.enabled} onChange={(enabled) => onChange({ pim: { ...group.pim, enabled } })} label="Managed with PIM for Groups" />
+        <Toggle checked={group.pim.enabled} onChange={(enabled) => onChange({ pim: { ...group.pim, enabled, policyUnrecorded: undefined } })} label="Managed with PIM for Groups" />
       </div>
+      {group.pim.policyUnrecorded && <p>The reference records the activation group. Its PIM policy is unrecorded.</p>}
       {group.pim.enabled && (
         <div className="subpanel pim-panel">
           <div className="form-grid compact-grid">
@@ -241,7 +244,21 @@ function GroupCard({
               <Toggle checked={group.pim.requireApproval} onChange={(requireApproval) => onChange({ pim: { ...group.pim, requireApproval } })} label="Require approval" />
               <Toggle checked={group.pim.requireMfa} onChange={(requireMfa) => onChange({ pim: { ...group.pim, requireMfa } })} label="Require MFA" />
               <Toggle checked={group.pim.requireJustification} onChange={(requireJustification) => onChange({ pim: { ...group.pim, requireJustification } })} label="Require justification" />
+              <Toggle checked={group.pim.requireTicket ?? false} onChange={(requireTicket) => onChange({ pim: { ...group.pim, requireTicket } })} label="Require ticket reference" />
             </div>
+            <Field label="Eligibility limit in days">
+              <input type="number" min="1" step="1" value={group.pim.eligibilityDays ?? ""} placeholder="Unspecified"
+                onChange={(event) => onChange({ pim: { ...group.pim, eligibilityDays: event.target.value ? Number(event.target.value) : undefined } })} />
+            </Field>
+            {(group.pim.requireApproval || group.pim.approverGroupId) && <Field label="Approver group">
+              <select value={group.pim.approverGroupId ?? ""}
+                onChange={(event) => onChange({ pim: { ...group.pim, approverGroupId: event.target.value || undefined } })}>
+                <option value="">No approver group recorded</option>
+                {group.pim.approverGroupId && !allGroups.some(({ id }) => id === group.pim.approverGroupId) &&
+                  <option value={group.pim.approverGroupId}>Missing approver group</option>}
+                {allGroups.filter(({ id }) => id !== group.id).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </Field>}
           </div>
         </div>
       )}
@@ -566,6 +583,8 @@ const WorkloadDialog = lazy(() => import("./WorkloadDialog"));
 const profileFactories = {
   managedAzure: createManagedAzureBlueprint,
   teamBased: createTeamBasedBlueprint,
+  governed: createGovernedBlueprint,
+  operatingModel: createOperatingModelBlueprint,
   custom: createBlankBlueprint
 } satisfies Record<StartingProfile, () => Blueprint>;
 
@@ -594,6 +613,7 @@ function App() {
   const issues = useMemo(() => validateBlueprint(blueprint), [blueprint]);
   const counts = useMemo(() => validationCounts(issues), [issues]);
   const lighthouseBlocker = lighthouseExportBlocker(blueprint, issues);
+  const lighthouseSeparateWork = issues.some(({ provider, title }) => provider === "Lighthouse" && title === "Separate access setup required");
   const selectedPersona = blueprint.personas.find((persona) => persona.id === selectedPersonaId) ?? blueprint.personas[0];
   const workloadPersona = blueprint.personas.find((persona) => persona.id === workloadPersonaId);
   const modelSlug = blueprint.metadata.name.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -720,7 +740,8 @@ function App() {
                 <button type="button" onClick={() => exportBlueprint("json")}><b>Blueprint JSON</b><span>Machine-readable model</span></button>
                 <button type="button" disabled={Boolean(lighthouseBlocker)} onClick={exportLighthouse}
                   aria-describedby={lighthouseBlocker ? "base-lighthouse-blocker" : undefined}>
-                  <b>Lighthouse ARM template</b><span>Base blueprint before customer exclusions</span>
+                  <b>{lighthouseSeparateWork && !lighthouseBlocker ? "Lighthouse ARM template for supported access" : "Lighthouse ARM template"}</b>
+                  <span>{lighthouseSeparateWork && !lighthouseBlocker ? "Review the separate setup items in Access review" : "Base blueprint before customer selections"}</span>
                 </button>
                 {lighthouseBlocker && <small id="base-lighthouse-blocker">{lighthouseBlocker}</small>}
               </div>

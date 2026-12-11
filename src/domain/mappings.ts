@@ -5,6 +5,7 @@ export interface AccessMapping extends MappingReference {
   groupId: string;
   role: string;
   roleDefinitionId?: string;
+  delegatedRoleDefinitionIds?: string[];
   access?: "permanent" | "eligible";
   policy?: LighthouseAccessPolicy;
 }
@@ -26,11 +27,12 @@ export function listPersonaMappings(persona: Persona): AccessMapping[] {
       role: role?.name ?? mapping.role, roleDefinitionId: role?.templateId ?? mapping.roleTemplateId
     });
   }
-  for (const { id, groupId, roleName, roleDefinitionId, access, accessPolicy } of persona.lighthouse) {
+  for (const { id, groupId, roleName, roleDefinitionId, access, accessPolicy, delegatedRoleDefinitionIds } of persona.lighthouse) {
     const role = findLighthouseRole(roleDefinitionId);
     mappings.push({
       personaId, provider: "Lighthouse", id, groupId, role: role?.name ?? roleName,
-      roleDefinitionId: role?.roleDefinitionId ?? roleDefinitionId, access, policy: accessPolicy
+      roleDefinitionId: role?.roleDefinitionId ?? roleDefinitionId, access, policy: accessPolicy,
+      ...(delegatedRoleDefinitionIds && { delegatedRoleDefinitionIds })
     });
   }
   return mappings;
@@ -44,6 +46,10 @@ export function groupUsage(blueprint: Blueprint, groupId: string) {
 }
 
 export function accessDescription(mapping: AccessMapping): string {
+  if (mapping.delegatedRoleDefinitionIds?.length) {
+    const roles = mapping.delegatedRoleDefinitionIds.map((id) => findLighthouseRole(id)?.name ?? id);
+    return `Managed identity role assignment only · ${roles.join(", ")}`;
+  }
   if (mapping.access === "permanent") return "Permanent";
   if (mapping.access !== "eligible") return mapping.provider === "CIPP" ? "Application role intent" : "Delegated role";
   if (!mapping.policy) return "Eligible · activation policy missing";

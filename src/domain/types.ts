@@ -1,4 +1,5 @@
-export const API_VERSION = "accessblueprint.dev/v1alpha1" as const;
+export const API_VERSION = "accessblueprint.dev/v1" as const;
+export const LEGACY_API_VERSION = "accessblueprint.dev/v1alpha1" as const;
 export const BLUEPRINT_KIND = "MSPAccessBlueprint" as const;
 
 export const ACCESS_LEVELS = ["Reader", "Operator", "Administrator"] as const;
@@ -44,6 +45,15 @@ export interface PimSettings {
   requireApproval: boolean;
   requireMfa: boolean;
   requireJustification: boolean;
+  requireTicket?: boolean;
+  eligibilityDays?: number;
+  approverGroupId?: string;
+  approvalTimeoutDays?: number;
+  requireApproverJustification?: boolean;
+  allowPermanentEligibility?: boolean;
+  allowPermanentActiveAssignment?: boolean;
+  activeAssignmentDays?: number;
+  policyUnrecorded?: boolean;
 }
 
 export interface AccessGroup {
@@ -58,6 +68,7 @@ export interface AccessGroup {
   staffAudience?: StaffAudience;
   staffEligibility?: StaffCriteria | "nested-only";
   accessLevel?: AccessLevel;
+  partnerCenterRole?: "Admin agent" | "Helpdesk agent";
 }
 
 export interface CippMapping {
@@ -85,6 +96,7 @@ export interface LighthouseAssignment {
   roleDefinitionId: string;
   access: AssignmentAccess;
   accessPolicy?: LighthouseAccessPolicy;
+  delegatedRoleDefinitionIds?: string[];
 }
 
 export interface Persona {
@@ -104,11 +116,19 @@ export interface MappingReference {
   id: string;
 }
 
+export interface SelectedMapping extends MappingReference {
+  assignmentKey: string;
+}
+
 export interface CustomerProfile {
   id: string;
   name: string;
   description: string;
   accessPolicyId?: string;
+  accessSelection?: {
+    personaIds: string[];
+    mappings: SelectedMapping[];
+  };
   excludedPersonaIds: string[];
   excludedMappings: MappingReference[];
 }

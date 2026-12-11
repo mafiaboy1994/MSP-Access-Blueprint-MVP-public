@@ -1,20 +1,12 @@
 import { defaultAccessPolicies, policyCriteria } from "./access-policies";
+import { createBlankBlueprint } from "./blank-blueprint";
 import { findGdapRole, findLighthouseRole } from "./catalogs";
+import { explicitCustomerAccess } from "./customers";
+import { addExampleApprovers, createScopedExampleGroups } from "./example-provider-groups";
 import { createStarterDraft, personaStarters } from "./persona-starters";
-import { API_VERSION, BLUEPRINT_KIND, type AccessGroup, type AccessLevel, type Blueprint, type GdapMapping, type LighthouseAssignment, type LighthouseRole, type StaffCriteria } from "./types";
+import type { AccessGroup, AccessLevel, Blueprint, GdapMapping, LighthouseAssignment, LighthouseRole, StaffCriteria } from "./types";
 
-export function createBlankBlueprint(): Blueprint {
-  return {
-    apiVersion: API_VERSION,
-    kind: BLUEPRINT_KIND,
-    metadata: { name: "custom-access-blueprint", description: "", version: "0.1.0" },
-    settings: { offerName: "Managed service", offerDescription: "", managingTenantId: "", cloud: "public" },
-    groups: [],
-    personas: [],
-    customerProfiles: [],
-    accessPolicies: []
-  };
-}
+export { createBlankBlueprint } from "./blank-blueprint";
 
 const audiences = [
   { id: "general", name: "General", policyId: "policy-approved-staff" },
@@ -313,36 +305,43 @@ export function createJobFunctionTemplates() {
 
 export function createManagedAzureBlueprint(): Blueprint {
   const blueprint = createBlankBlueprint();
-  const plans = audiences.map(createAudienceAccess);
-  const reporting = createReportingDrafts();
-  const personas = [...plans.flatMap((plan) => plan.personas), ...reporting.map(({ persona }) => persona)];
+  const quickStart = new Set(["engineering", "azure-operations", "azure-service-review", "azure-cost-review"]);
+  const plans = audiences.map((audience) => {
+    const workloads = createAudienceAccess(audience);
+    const included = workloads.personas.filter(({ id }) => quickStart.has(id.slice(`persona-${audience.id}-`.length)));
+    const offboarding = workloads.personas.find(({ id }) => id === `persona-${audience.id}-azure-delegation`)!;
+    const provider = createScopedExampleGroups(audience.id, audience.name, workloads.policy, false);
+    const personas = [...included, offboarding, ...provider.personas];
+    const groupIds = new Set(personas.flatMap((persona) => persona.groupIds));
+    const groups = [...workloads.groups.filter(({ id }) => groupIds.has(id)), ...provider.groups];
+    addExampleApprovers(groups, `quick-${audience.id}`, audience.name, policyCriteria(workloads.policy), (group) =>
+      group.id.includes("-csp-") ? "CSP provisioning" : group.id.includes("registration-assignment-delete") ? "Offboarding" : "Azure changes");
+    return { audience, policy: workloads.policy, groups, personas, included };
+  });
 
   return {
     ...blueprint,
     metadata: {
       ...blueprint.metadata,
-      name: "managed-azure-reference",
-      description: "Fictional MSP design with standing read access, PIM for Groups and separate customer access policies. Use a customer scope to review one audience's delegation."
+      name: "azure-operations-quick-start",
+      description: "Fictional Azure operations design with standing reads and targeted elevation. Choose a customer scope to review its selected access."
     },
     settings: {
       ...blueprint.settings,
       offerName: "Example Managed Azure Service",
       offerDescription: "Fictional delegation for review. Configure and verify the group's PIM and membership controls separately."
     },
-    groups: [...plans.flatMap((plan) => plan.groups), ...reporting.flatMap(({ groups }) => groups)],
-    personas,
+    groups: plans.flatMap((plan) => plan.groups),
+    personas: plans.flatMap((plan) => plan.personas),
     accessPolicies: plans.map(({ policy }) => policy),
-    customerProfiles: plans.map(({ audience, policy, personas: scopedPersonas }) => {
-      const included = new Set(scopedPersonas.map(({ id }) => id));
-      if (audience.id === "general") reporting.forEach(({ persona }) => included.add(persona.id));
-      return {
+    customerProfiles: plans.map(({ audience, policy, included }) => ({
         id: `customer-example-${audience.id}`,
         name: `Example customer · ${audience.name}`,
-        description: `Fictional customer whose operational access uses the ${policy.name} policy.`,
+        description: `Azure operations access under the ${policy.name} policy. Add separately approved workloads, CSP access or delegation removal in Customers.`,
         accessPolicyId: policy.id,
-        excludedPersonaIds: personas.filter(({ id }) => !included.has(id)).map(({ id }) => id),
+        accessSelection: explicitCustomerAccess(included),
+        excludedPersonaIds: [],
         excludedMappings: []
-      };
-    })
+    }))
   };
 }

@@ -40,4 +40,22 @@ describe("blueprint autosave", () => {
     expect(loadSavedBlueprint(getStorage("{ invalid JSON"))).toEqual({ blueprint: null, error: "unreadable" });
     expect(loadSavedBlueprint(getStorage(null))).toEqual({ blueprint: null, error: null });
   });
+
+  it("opens a legacy autosave and writes the upgrade under the new key", () => {
+    const original = createBlankBlueprint();
+    const legacyJson = JSON.stringify({ ...original, apiVersion: "accessblueprint.dev/v1alpha1" });
+    const saved = new Map([["msp-access-blueprint:v1alpha1", legacyJson]]);
+    const getStorage = () => ({
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => { saved.set(key, value); }
+    });
+    expect(loadSavedBlueprint(getStorage).blueprint).toEqual(original);
+    const edited = { ...original, metadata: { ...original.metadata, name: "Upgraded blueprint" } };
+    expect(saveBlueprint(edited, getStorage)).toBe(true);
+    expect(loadSavedBlueprint(getStorage).blueprint).toEqual(edited);
+    expect(saved.get("msp-access-blueprint:v1alpha1")).toBe(legacyJson);
+
+    saved.set("msp-access-blueprint:v1", "{ invalid JSON");
+    expect(loadSavedBlueprint(getStorage)).toEqual({ blueprint: null, error: "unreadable" });
+  });
 });

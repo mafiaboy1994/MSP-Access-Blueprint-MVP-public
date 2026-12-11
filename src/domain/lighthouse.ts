@@ -1,4 +1,5 @@
-import { findLighthouseRole } from "./catalogs";
+import { resolveCustomerBlueprint } from "./customers";
+import { planLighthouseAuthorization } from "./lighthouse-authorization";
 import type { Blueprint, LighthouseAssignment } from "./types";
 import type { ValidationIssue } from "./validation";
 
@@ -25,26 +26,48 @@ export interface LighthouseExport {
   includedAssignments: number;
   omittedAssignments: number;
   duplicateAssignments: number;
+  separateWork: LighthouseSeparateWork[];
+}
+
+interface LighthouseSeparateWork {
+  group: string;
+  role: string;
+  detail: string;
 }
 
 export function lighthouseExportBlocker(blueprint: Blueprint, findings: readonly ValidationIssue[]): string | undefined {
   const error = findings.find(({ severity }) => severity === "error");
   if (error) return `Resolve validation errors before downloading the template. ${error.title}.`;
-  if (!blueprint.personas.some(({ lighthouse }) => lighthouse.length > 0)) {
-    return "Add a Lighthouse assignment before downloading the template.";
+  if (!blueprint.personas.some(({ lighthouse }) => lighthouse.some((assignment) =>
+      planLighthouseAuthorization(assignment).authorization))) {
+    return "Add a supported Lighthouse authorization before downloading the template.";
+  }
+  const assignments = blueprint.personas.flatMap(({ lighthouse }) => lighthouse).length;
+  if (blueprint.customerProfiles?.some((profile) => profile.accessSelection &&
+      resolveCustomerBlueprint(blueprint, profile).personas.flatMap(({ lighthouse }) => lighthouse).length < assignments)) {
+    return "Choose a customer in Access review to download its selected Lighthouse assignments.";
   }
 }
 
 export function createLighthouseTemplate(blueprint: Blueprint): LighthouseExport {
   const allAssignments = blueprint.personas.flatMap((persona) => persona.lighthouse);
+  const groupsById = new Map(blueprint.groups.map((group) => [group.id, group]));
+  const separateWork = new Map<string, LighthouseSeparateWork>();
   const supported = allAssignments.flatMap((assignment) => {
-    const role = findLighthouseRole(assignment.roleDefinitionId);
-    return role?.supported ? [{ ...assignment, roleDefinitionId: role.roleDefinitionId }] : [];
+    const plan = planLighthouseAuthorization(assignment);
+    if (plan.separateWork) {
+      separateWork.set(JSON.stringify([assignment.groupId, assignment.roleDefinitionId, plan.separateWork]), {
+        group: groupsById.get(assignment.groupId)?.name ?? assignment.groupId,
+        role: assignment.roleName,
+        detail: plan.separateWork
+      });
+    }
+    return plan.authorization ? [plan.authorization] : [];
   });
   const seen = new Set<string>();
-  const assignments = supported.filter(({ groupId, roleDefinitionId, access, accessPolicy }) => {
+  const assignments = supported.filter(({ groupId, roleDefinitionId, access, accessPolicy, delegatedRoleDefinitionIds }) => {
     const policy = access === "eligible" ? accessPolicy : undefined;
-    const key = JSON.stringify([groupId, roleDefinitionId, access, policy?.maximumActivationHours, policy?.requireMfa, policy?.requireApproval]);
+    const key = JSON.stringify([groupId, roleDefinitionId, access, policy?.maximumActivationHours, policy?.requireMfa, policy?.requireApproval, delegatedRoleDefinitionIds]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -55,14 +78,14 @@ export function createLighthouseTemplate(blueprint: Blueprint): LighthouseExport
     if (!groupKeys.has(assignment.groupId)) groupKeys.set(assignment.groupId, parameterKey(assignment.groupId, usedKeys));
   }
 
-  const groupsById = new Map(blueprint.groups.map((group) => [group.id, group]));
   const principalDefaults = Object.fromEntries([...groupKeys.entries()].map(([, key]) => [key, "00000000-0000-0000-0000-000000000000"]));
   const toAuthorization = (assignment: LighthouseAssignment): JsonObject => {
     const key = groupKeys.get(assignment.groupId)!;
     return {
       principalId: `[parameters('principalIds').${key}]`,
       principalIdDisplayName: groupsById.get(assignment.groupId)?.name ?? assignment.groupId,
-      roleDefinitionId: assignment.roleDefinitionId
+      roleDefinitionId: assignment.roleDefinitionId,
+      ...(assignment.delegatedRoleDefinitionIds && { delegatedRoleDefinitionIds: assignment.delegatedRoleDefinitionIds })
     };
   };
 
@@ -165,7 +188,8 @@ export function createLighthouseTemplate(blueprint: Blueprint): LighthouseExport
           blueprint: blueprint.metadata.name,
           permanentAuthorizations: authorizations.length,
           eligibleAuthorizations: eligibleAuthorizations.length,
-          note: "Generated locally by MSP Access Blueprint. Review and replace every zero GUID before deployment."
+          note: "Generated locally by MSP Access Blueprint. Review and replace every zero GUID before deployment.",
+          ...(separateWork.size > 0 && { separateWork: [...separateWork.values()] })
         }
       }
     }
@@ -175,7 +199,8 @@ export function createLighthouseTemplate(blueprint: Blueprint): LighthouseExport
     template,
     includedAssignments: assignments.length,
     omittedAssignments: allAssignments.length - supported.length,
-    duplicateAssignments: supported.length - assignments.length
+    duplicateAssignments: supported.length - assignments.length,
+    separateWork: [...separateWork.values()]
   };
 }
 

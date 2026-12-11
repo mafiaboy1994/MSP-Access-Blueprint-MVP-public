@@ -1,5 +1,5 @@
 import { customerPolicyFindings, describePolicyCriteria, describeStaffEligibility, groupStaffEligibility, listAccessPolicies, listStaffAssurances, policyCriteria } from "./access-policies";
-import { currentOverrides, resolveCustomerBlueprint, sharedAccessFindings } from "./customers";
+import { currentOverrides, resolveCustomerBlueprint, sharedAccessFindings, staleCustomerReferences } from "./customers";
 import { accessDescription, listPersonaMappings } from "./mappings";
 import type { AccessGroup, Blueprint, CustomerProfile } from "./types";
 import { validateBlueprint } from "./validation";
@@ -25,10 +25,24 @@ export type GdapSetupRoute = (typeof gdapSetupRoutes)[number]["id"];
 
 export const lighthouseAccessNote = "For Lighthouse, Permanent describes the role on the mapped group. Check Group membership and PIM below to see whether staff activate temporary membership in that group or one of its nested groups.";
 
-export function describeGroupPim(group: AccessGroup): string {
-  const { enabled, activationHours, requireApproval, requireMfa, requireJustification } = group.pim;
+export function describeGroupPim(group: AccessGroup, names?: ReadonlyMap<string, string>): string {
+  const { enabled, activationHours, requireApproval, requireMfa, requireJustification, requireTicket, eligibilityDays } = group.pim;
+  if (group.pim.policyUnrecorded) return "Policy unrecorded";
   if (!enabled) return "Disabled";
-  return `${activationHours} h · approval ${requireApproval ? "required" : "optional"} · MFA ${requireMfa ? "required" : "optional"} · justification ${requireJustification ? "required" : "optional"}`;
+  const extra = [
+    requireTicket === undefined ? undefined : `ticket ${requireTicket ? "required" : "optional"}`,
+    eligibilityDays === undefined ? undefined : `eligibility ${eligibilityDays} days`,
+    group.pim.approverGroupId && `approver ${names?.get(group.pim.approverGroupId) ?? group.pim.approverGroupId}`,
+    group.pim.approvalTimeoutDays && `approval deadline ${group.pim.approvalTimeoutDays} days`,
+    group.pim.requireApproverJustification && "approver justification required",
+    group.pim.allowPermanentEligibility !== undefined && `permanent eligibility ${group.pim.allowPermanentEligibility ? "allowed" : "disallowed"}`,
+    group.pim.allowPermanentActiveAssignment !== undefined && `permanent active assignment ${group.pim.allowPermanentActiveAssignment ? "allowed" : "disallowed"}`,
+    group.pim.activeAssignmentDays && `active assignment limit ${group.pim.activeAssignmentDays} days`
+  ].filter(Boolean);
+  return [
+    `${activationHours} h · approval ${requireApproval ? "required" : "optional"} · MFA ${requireMfa ? "required" : "optional"} · justification ${requireJustification ? "required" : "optional"}`,
+    ...extra
+  ].join(" · ");
 }
 
 export function buildAccessReview(blueprint: Blueprint, profile?: CustomerProfile) {
@@ -40,11 +54,11 @@ export function buildAccessReview(blueprint: Blueprint, profile?: CustomerProfil
   if (profile) {
     findings.unshift(...customerPolicyFindings(blueprint, profile, model));
     const current = currentOverrides(blueprint, profile);
-    if (current.excludedPersonaIds.length !== profile.excludedPersonaIds.length || current.excludedMappings.length !== profile.excludedMappings.length) {
+    if (staleCustomerReferences(profile, current)) {
       findings.unshift({
         id: "stale-customer-overrides", severity: "warning", provider: "Blueprint",
         title: "Customer overrides reference removed items",
-        detail: "Review the remaining exclusions before approving customer access. New mappings inherit base access when added."
+        detail: "Review the saved access selections before approving customer access."
       });
     }
   }
@@ -72,7 +86,7 @@ export function buildAccessReview(blueprint: Blueprint, profile?: CustomerProfil
       membership: `${group.groupType === "security" ? "Security" : "Microsoft 365"} · ${group.membershipType}${group.roleAssignable ? " · role-assignable" : ""}`,
       nested: group.nestedGroupIds.map((id) => names.get(id) ?? id),
       staffAudience: describeStaffEligibility(groupStaffEligibility(group), assurances),
-      pim: describeGroupPim(group)
+      pim: describeGroupPim(group, names)
     })),
     mappings: mappings.map((mapping) => ({
       ...mapping,

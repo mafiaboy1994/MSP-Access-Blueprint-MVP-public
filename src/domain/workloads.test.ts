@@ -31,11 +31,10 @@ describe("reusable workloads", () => {
     }
   });
 
-  it("applies edited mappings to the existing persona and retains customer overrides", () => {
+  it("applies edited mappings to the existing persona and requires explicit customer selection", () => {
     const blueprint = createManagedAzureBlueprint();
-    const target = blueprint.personas.find(({ id }) => id === "persona-general-support")!;
+    const target = blueprint.personas.find(({ id }) => id === "persona-general-azure-cost-review")!;
     const [customer] = blueprint.customerProfiles!;
-    customer.excludedMappings.push({ personaId: target.id, provider: "CIPP", id: "cipp" });
     const draft = createWorkloadDraft(vmOperations, "SG-FICTIONAL", blueprint);
     draft.groups[0].name = "SG-Fictional-Customer-VM-Operators";
     draft.groups[0].pim.activationHours = 1;
@@ -51,8 +50,8 @@ describe("reusable workloads", () => {
     expect(updated.groups.at(-1)).toEqual(draft.groups[0]);
     const scopedTarget = resolveCustomerBlueprint(updated, customer).personas.find(({ id }) => id === target.id);
     expect(scopedTarget?.cipp).toBeUndefined();
-    expect(scopedTarget?.lighthouse).toEqual(draft.persona.lighthouse);
-    expect(target.lighthouse).toEqual([]);
+    expect(scopedTarget?.lighthouse).toEqual(target.lighthouse);
+    expect(target.lighthouse.map(({ roleName }) => roleName)).toEqual(["Cost Management Reader"]);
     expect(addWorkloadDraft(blueprint, target.id, { ...draft, persona: { ...draft.persona, lighthouse: [] } })).toBe(blueprint);
   });
 
