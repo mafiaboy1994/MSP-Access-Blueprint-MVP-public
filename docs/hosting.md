@@ -90,3 +90,9 @@ GitHub Pages can serve `dist/` through a separate GitHub Actions deployment work
 For changes developed on `dev`, open a pull request into `main`. CI checks the app version on the pull request. GitHub Pages publishes after the merge updates `main`. See [Versioning](../CONTRIBUTING.md#versioning).
 
 Manage the public demo hostname under **Settings → Pages → Custom domain**. GitHub ignores the repository's `CNAME` file when Pages publishes through a custom Actions workflow. [GitHub Pages custom domain troubleshooting](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/troubleshooting-custom-domains-and-github-pages#cname-errors)
+
+## GitHub Releases
+
+When **CI** succeeds for a push to `main`, **Publish versioned release** reads that commit's app version from `package.json`. It creates a matching tag such as `v0.1.2` on the verified commit and publishes the GitHub Release with generated notes. Tags and releases are created for successful runs after the workflow is merged into `main`. Pages publication and GitHub release creation run separately.
+
+Rerunning the release workflow can finish a release if its tag already points to the verified commit. The workflow stops if the tag points to a different commit or a draft release already exists. [GitHub release notes](https://cli.github.com/manual/gh_release_create)
