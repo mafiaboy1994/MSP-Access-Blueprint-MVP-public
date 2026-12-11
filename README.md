@@ -1,8 +1,10 @@
 # MSP Access Blueprint
 
+[Try the live demo](https://access-blueprint-designer.ebwsglobal.com/)
+
 A credential-free, browser-based access model designer for Microsoft cloud service providers. It helps an MSP or CSP describe personas, partner-tenant groups and provider-specific role mappings across CIPP, GDAP, Microsoft Entra PIM and Azure Lighthouse.
 
-The v0.1 MVP is intentionally a **design and review tool**. It does not sign in to Microsoft 365, CIPP or Azure, and it never writes to a tenant.
+The **Community preview** runs locally in your browser without a tenant connection. To try it, load the **Managed Azure example**, open **Access review**, and select a fictional customer to see the access it would receive.
 
 > **Clean-room status:** this repository was created from scratch using public product documentation and fictional data. Before publishing it, confirm ownership and any employer approval required by your contract. Do not add customer exports, internal scripts, company naming standards or proprietary access policies.
 
@@ -210,14 +212,14 @@ See [the fictional YAML sample](public/samples/fictional-blueprint.yaml). The im
 
 ## Architecture decision: TypeScript before .NET
 
-The original concept proposed React for the UI and a .NET/C# validation and export engine. This MVP deliberately keeps the engine in pure TypeScript under `src/domain`:
+The original concept proposed React for the UI and a .NET/C# validation and export engine. The Community preview uses pure TypeScript for the engine under `src/domain`:
 
 - A static host can serve the built app without an application server.
 - Customer design data stays in the browser.
 - Contributors can use one toolchain.
 - Validation and export functions are covered by tests, which can support a later .NET port or shared conformance suite.
 
-A .NET engine becomes worthwhile when the project adds a trusted CLI, server-side policy packs, read-only discovery or controlled deployment workflows. It is not needed for the safe v0.1 scope. More detail is in [the architecture note](docs/architecture.md).
+A .NET engine becomes worthwhile when the project adds a trusted CLI, server-side policy packs, read-only discovery or controlled deployment workflows. More detail is in [the architecture note](docs/architecture.md).
 
 ## Static hosting
 
