@@ -28,6 +28,8 @@ The common model does not pretend the providers share one authorization system:
 
 Each provider is rendered and validated independently. Personas can reference groups for standing and eligible access. Customer exclusions resolve the base blueprint to the specified scope. Staff access policies check both direct and nested group eligibility declarations. The customer GDAP checklist uses retained GDAP mappings and their group memberships for either the Partner Center or CIPP setup path.
 
+A customer YAML export materialises exclusions and includes the selected profile, its policy and the relevant assurance definitions. The same policy can be checked when the scoped design is imported again.
+
 ## Why not the proposed .NET engine yet?
 
 The proposed .NET engine would create either a second client-side runtime or a hosted/installed component. Neither improves the v0.1 local design workflow enough to justify the additional distribution and security surface. Keeping deterministic functions in `src/domain` preserves a clear extraction seam.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { customerPolicyFindings, defaultAccessPolicies, groupStaffEligibility, policyCriteria } from "./access-policies";
 import { compareBlueprints } from "./compare";
-import { resolveCustomerBlueprint } from "./customers";
+import { createCustomerBlueprintExport, resolveCustomerBlueprint } from "./customers";
+import { lighthouseExportBlocker } from "./lighthouse";
 import { accessReviewMarkdown, buildAccessReview } from "./report";
 import { freshSample } from "./sample";
 import { parseBlueprint, serializeBlueprint } from "./serialization";
@@ -75,6 +76,32 @@ describe("customer access policies", () => {
     expect(accessReviewMarkdown(report)).toContain("**Customer access policy** UK-based staff");
     profile.excludedMappings = [{ personaId: blueprint.personas[0].id, provider: "Lighthouse", id: blueprint.personas[0].lighthouse[0].id }];
     expect(buildAccessReview(blueprint, profile).findings.filter(({ provider }) => provider === "Customer policy")).toEqual([]);
+  });
+
+  it("reimports a scoped YAML with the selected policy and its custom requirements", () => {
+    const { blueprint, profile } = samplePolicyPath();
+    blueprint.staffAssurances = [
+      { id: "induction", name: "Customer induction" },
+      { id: "unrelated", name: "Unrelated assurance" }
+    ];
+    const policy = blueprint.accessPolicies!.find(({ id }) => id === profile.accessPolicyId)!;
+    policy.criteria = {
+      countryCodes: ["GB"], assuranceIds: [],
+      countryRequirements: [{ countryCode: "GB", assuranceIds: ["induction"] }]
+    };
+    const originalReview = buildAccessReview(blueprint, profile);
+    const exported = createCustomerBlueprintExport(blueprint, profile);
+    const reopened = parseBlueprint(serializeBlueprint(exported, "yaml"));
+    const [reopenedProfile] = reopened.customerProfiles!;
+    const reopenedReview = buildAccessReview(reopened, reopenedProfile);
+
+    expect(reopenedProfile).toEqual({ ...profile, excludedPersonaIds: [], excludedMappings: [] });
+    expect(reopened.accessPolicies).toEqual([policy]);
+    expect(reopened.staffAssurances).toEqual([blueprint.staffAssurances[0]]);
+    expect(reopened.personas.map(({ id }) => id)).toEqual(originalReview.personas.map(({ id }) => id));
+    expect(reopenedReview.staffPolicy).toBe(originalReview.staffPolicy);
+    expect(reopenedReview.findings).toContainEqual(expect.objectContaining({ title: "Group audience does not meet the customer policy" }));
+    expect(lighthouseExportBlocker(reopened, buildAccessReview(reopened).findings)).toContain("Group audience does not meet");
   });
 
   it("keeps older profiles usable and reports a missing policy reference", () => {

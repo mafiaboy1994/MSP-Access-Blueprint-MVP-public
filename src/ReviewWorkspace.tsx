@@ -1,8 +1,8 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import {
-  accessDescription, accessReviewMarkdown, buildAccessReview, compareBlueprints, createLighthouseTemplate,
+  accessDescription, accessReviewMarkdown, buildAccessReview, compareBlueprints, createCustomerBlueprintExport, createLighthouseTemplate,
   currentOverrides, customerPolicyFindings, defaultAccessPolicies, describePolicyCriteria, gdapSetupRoutes, lighthouseAccessNote,
-  listAccessPolicies, listPersonaMappings, listStaffAssurances,
+  lighthouseExportBlocker, listAccessPolicies, listPersonaMappings, listStaffAssurances,
   makeId, mappingKey, parseBlueprint, policyCriteria, resolveCustomerBlueprint,
   serializeBlueprint, sharedAccessFindings, validateBlueprint, validationCounts,
   type Blueprint, type CustomerAccessPolicy, type CustomerProfile
@@ -348,6 +348,7 @@ export function AccessReviewWorkspace({ blueprint, scope, onScope, download }: {
   const counts = validationCounts(report.findings);
   const hasGdap = report.mappings.some(({ provider }) => provider === "GDAP");
   const hasLighthouse = report.mappings.some((mapping) => mapping.provider === "Lighthouse");
+  const lighthouseBlocker = lighthouseExportBlocker(report.model, report.findings);
   const exportVisual = async () => {
     setVisualExportError(false);
     try {
@@ -358,6 +359,7 @@ export function AccessReviewWorkspace({ blueprint, scope, onScope, download }: {
     }
   };
   const exportArm = () => {
+    if (lighthouseBlocker) return;
     const result = createLighthouseTemplate(report.model);
     download(`${JSON.stringify(result.template, null, 2)}\n`, `${baseName}.lighthouse.template.json`, "application/json");
   };
@@ -379,9 +381,11 @@ export function AccessReviewWorkspace({ blueprint, scope, onScope, download }: {
         </ul>
       </div>
       {profile && <div className="review-actions">
-        <button className="button secondary" type="button" onClick={() => download(serializeBlueprint(report.model, "yaml"), `${baseName}.yaml`, "application/yaml")}>Download customer YAML</button>
-        <button className="button secondary" type="button" disabled={!hasLighthouse || counts.error > 0} onClick={exportArm}>Download customer Lighthouse template</button>
+        <button className="button secondary" type="button" onClick={() => download(serializeBlueprint(createCustomerBlueprintExport(blueprint, profile), "yaml"), `${baseName}.yaml`, "application/yaml")}>Download customer YAML</button>
+        <button className="button secondary" type="button" disabled={Boolean(lighthouseBlocker)} onClick={exportArm}
+          aria-describedby={lighthouseBlocker ? "customer-lighthouse-blocker" : undefined}>Download customer Lighthouse template</button>
       </div>}
+      {profile && lighthouseBlocker && <p className="review-note" id="customer-lighthouse-blocker">{lighthouseBlocker}</p>}
       {report.staffPolicy && <p className="review-note"><strong>Customer access policy</strong> · {report.staffPolicy}</p>}
       {report.scopeNotes && <p className="review-note">{report.scopeNotes}</p>}
       <p className="review-note">Provider roles apply to the assigned group wherever it is reused. Confirm actual group membership separately.</p>

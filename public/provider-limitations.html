@@ -14,13 +14,13 @@
   <h2>Entra groups and PIM</h2>
   <ul><li>Role-assignable groups require assigned membership, do not support active nested groups and have a documented 500-group tenant limit. <a href="https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept">Microsoft Learn</a></li><li>Dynamic groups cannot be managed by PIM for Groups. <a href="https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-discover-groups">Microsoft Learn</a></li></ul>
   <h2>GDAP</h2>
-  <p>Partner Center documents a maximum of 100 security groups per customer. This app models a reusable plan, not a customer relationship. <a href="https://learn.microsoft.com/en-us/partner-center/gdap-assign-azure-ad-roles">Microsoft Learn</a></p>
+  <p>Partner Center documents a maximum of 100 security groups per customer. If your blueprint has customer profiles, select one in Access review to check its group count. <a href="https://learn.microsoft.com/en-us/partner-center/gdap-assign-azure-ad-roles">Microsoft Learn</a></p>
   <p>The designer flags GDAP-mapped groups with nested members. Verify access for the intended customer workloads, including after PIM activation and expiry. <a href="https://learn.microsoft.com/en-us/partner-center/customers/gdap-faq">Partner Center GDAP FAQ</a></p>
   <h2>CIPP</h2>
-  <p>Custom-role names are descriptive intent and are not queried or written to CIPP. <a href="https://docs.cipp.app/user-documentation/tenant/gdap-management/roles">CIPP role mapping documentation</a></p>
+  <p>Custom-role names describe planned application access. For GDAP setup, use <a href="https://docs.cipp.app/user-documentation/tenant/gdap-management/role-templates/mappings">CIPP Group Mappings</a> to review role-to-group assignments.</p>
   <h2>Azure Lighthouse</h2>
   <ul><li>Owner, custom roles and roles with <code>DataActions</code> are unsupported. The limited User Access Administrator scenario is not emitted by this MVP. <a href="https://learn.microsoft.com/en-us/azure/lighthouse/concepts/tenants-users-roles">Microsoft Learn</a></li><li>Eligible authorizations require public cloud and a suitable PIM licence, allow 30 minutes to 8 hours, require standing read access, and need consistent policies for the same role. <a href="https://learn.microsoft.com/en-us/azure/lighthouse/how-to/create-eligible-authorizations">Microsoft Learn</a></li><li>The export is subscription-scoped, contains placeholder principal IDs and never deploys itself.</li></ul>
-  <footer>The full, version-controlled rationale is in <code>docs/provider-limitations.md</code> in the repository.</footer>
+  <footer>Read the <a href="https://github.com/mafiaboy1994/MSP-Access-Blueprint-MVP-public/blob/main/docs/provider-limitations.md">full provider validation guidance</a> in the repository.</footer>
 </main></body>
 </html>
 

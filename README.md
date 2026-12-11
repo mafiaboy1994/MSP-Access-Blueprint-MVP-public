@@ -154,10 +154,10 @@ GDAP mappings can be used without CIPP. The separate **CIPP** panel records cust
 1. In **Compare**, import an earlier YAML or JSON file, or snapshot the current base before making edits. Matching IDs let the comparison distinguish edits from additions and removals. The comparison baseline stays in memory for the current session.
 2. In **Customers**, create a profile and exclude any personas or provider mappings that should be left out. Juniper Harbour is a fictional example where Cloud Engineering retains Reader and excludes eligible Contributor. Each profile inherits subsequent base additions. Recheck exclusions when replacing a base mapping with a newly created one.
 3. In the **Designer**, use **Link existing group** to reuse a partner group. Open **Group usage** to see which personas and mappings use it. Unlinking a group removes that persona's mappings to it. Removing a persona keeps its groups available to the rest of the blueprint.
-4. In **Access review**, select the base blueprint or a customer. Choose **Download visual report** for a standalone HTML overview with staff eligibility, role coverage, example access paths and findings. Open it in a browser and use **Print → Save as PDF** to share a PDF. **Download Markdown report** includes detailed assignments, role activation settings, and PIM. Customer review also offers a resolved YAML blueprint and a scoped Lighthouse template when supported by the model. Full blueprint exports retain all customer profiles.
+4. In **Access review**, select the base blueprint or a customer. Choose **Download visual report** for a standalone HTML overview with staff eligibility, role coverage, example access paths and findings. Open it in a browser and use **Print → Save as PDF** to share a PDF. **Download Markdown report** includes detailed assignments, role activation settings, and PIM. **Download customer YAML** saves the resolved design and its selected customer profile. Both base and customer Lighthouse ARM downloads require at least one Lighthouse assignment and zero validation errors for the selected scope. Blueprint and review downloads are still available while you resolve findings.
 5. Under **Add persona**, choose **By task** to review a suggested access draft with an explanation of its role choices. The Azure suggestions refer to [Azure built-in roles](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles) and [Lighthouse eligible authorizations](https://learn.microsoft.com/en-us/azure/lighthouse/how-to/create-eligible-authorizations). The directory suggestion refers to [Partner Center's GDAP role guidance](https://learn.microsoft.com/en-us/partner-center/customers/gdap-least-privileged-roles-by-task).
 
-Customer profiles represent planning exclusions within the same base settings and supported scope. Provider roles are assigned to groups, so a role can remain in the customer plan through a different persona sharing that group. Customer review flags those overlaps for verification.
+Customer profiles represent planning exclusions within the same base settings and supported scope. Provider roles are assigned to groups, so a role can remain in the customer plan through another persona sharing the group or through a nested membership path. Customer review flags both patterns for verification in the intended workloads. Use the customer scope to check the per-customer GDAP group limit.
 
 ### Customer access policies
 
@@ -171,7 +171,7 @@ For UK and US customers, **Add policy from preset** includes UK-based SC, US-bas
 
 Use **Direct staff eligibility** on each group to record the countries and assurances that apply to everyone assigned directly to that group, including users who can activate PIM membership. Choose **Nested groups only** for a boundary group with no direct staff assignments. For each restricted audience, the review checks every retained provider-mapped group and its nested groups. Missing and broader declarations appear as errors with the affected group path and block the customer’s Lighthouse template export.
 
-These checks assess the design recorded in the blueprint. Keep individual eligibility and vetting records in the appropriate staff systems and confirm real group membership separately. The project YAML or JSON keeps customer policy definitions and assignments. A customer-scoped YAML download contains the resolved model for review.
+These checks assess the design recorded in the blueprint. Keep individual eligibility and vetting records in the appropriate staff systems and confirm real group membership separately. Full blueprint YAML and JSON keep all customer profiles, policies and exclusions. A customer YAML download keeps the selected profile, policy and relevant assurance definitions. The exclusions are already applied. Re-import the file and select its customer in **Access review** to review the scoped design.
 
 Run all checks with:
 
@@ -244,7 +244,7 @@ docs/hosting.md             static builds and Azure App Service ZIP deployment
 
 ## Project policy
 
-- Proposed licence: [MIT](LICENSE), subject to the contributor confirming they have the right to publish.
+- The repository includes the [MIT licence](LICENSE). Contributors must have the right to publish their submissions.
 - Contributions must be clean-room and based on public documentation or wholly fictional examples.
 - No CIPP source code is included or copied. CIPP names here describe interoperability intent only.
 - No telemetry is included.

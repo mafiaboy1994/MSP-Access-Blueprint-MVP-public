@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createLighthouseTemplate } from "./lighthouse";
+import { createLighthouseTemplate, lighthouseExportBlocker } from "./lighthouse";
+import { buildAccessReview } from "./report";
 import { freshSample } from "./sample";
+import { validateBlueprint } from "./validation";
 
 describe("createLighthouseTemplate", () => {
   it("emits a parameterised subscription template without a live tenant write", () => {
@@ -40,5 +42,22 @@ describe("createLighthouseTemplate", () => {
     const resources = result.template.resources as Array<Record<string, unknown>>;
     const definition = resources[0].properties as { eligibleAuthorizations: Array<{ justInTimeAccessPolicy: { maximumActivationDuration: string } }> };
     expect(definition.eligibleAuthorizations.map((assignment) => assignment.justInTimeAccessPolicy.maximumActivationDuration)).toEqual(["PT2H", "PT2H"]);
+  });
+
+  it("blocks both ARM download paths for a retained assignment with a missing group", () => {
+    const blueprint = freshSample();
+    const profile = blueprint.customerProfiles![0];
+    const assignment = blueprint.personas[0].lighthouse[0];
+    expect(lighthouseExportBlocker(blueprint, validateBlueprint(blueprint))).toBeUndefined();
+    assignment.groupId = "missing-group";
+
+    expect(lighthouseExportBlocker(blueprint, validateBlueprint(blueprint))).toContain("Lighthouse assignment references a missing group");
+    const review = buildAccessReview(blueprint, profile);
+    expect(lighthouseExportBlocker(review.model, review.findings)).toContain("Lighthouse assignment references a missing group");
+
+    profile.excludedMappings.push({ id: assignment.id, personaId: blueprint.personas[0].id, provider: "Lighthouse" });
+    const narrowed = buildAccessReview(blueprint, profile);
+    expect(lighthouseExportBlocker(narrowed.model, narrowed.findings)).toBeUndefined();
+    expect(createLighthouseTemplate(narrowed.model).includedAssignments).toBeGreaterThan(0);
   });
 });

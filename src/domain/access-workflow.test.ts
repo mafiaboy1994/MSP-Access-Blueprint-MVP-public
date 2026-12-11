@@ -91,6 +91,26 @@ describe("access review workflow", () => {
     expect(report.sharedAccess).toContainEqual(expect.stringContaining("SG-FICTIONAL-Support-Reader still carries customer access"));
   });
 
+  it("reports a nested path from a retained provider group to an excluded persona", () => {
+    const blueprint = freshSample();
+    const [reader, intermediate, staff] = blueprint.groups;
+    reader.nestedGroupIds = [intermediate.id];
+    intermediate.nestedGroupIds = [staff.id];
+    staff.nestedGroupIds = [reader.id];
+    const profile = blueprint.customerProfiles![0];
+    profile.excludedPersonaIds.push("persona-soc");
+    const report = buildAccessReview(blueprint, profile);
+
+    const warning = report.sharedAccess.find((message) => message.includes("Lighthouse Reader"));
+    expect(warning).toContain(`${reader.name} → ${intermediate.name} → ${staff.name}`);
+    expect(warning).toContain("GDAP Directory Readers");
+    expect(warning).toContain("Verify nested membership and access");
+    expect(accessReviewMarkdown(report)).toContain(`${reader.name} → ${intermediate.name} → ${staff.name}`);
+
+    intermediate.nestedGroupIds = [];
+    expect(buildAccessReview(blueprint, profile).sharedAccess).toEqual([]);
+  });
+
   it("uses the existing review draft for task suggestions", () => {
     const suggestion = taskSuggestions.find(({ label }) => label === "Read basic directory information")!;
     const draft = createStarterDraft(suggestion.starter, "SG-TEST", freshSample());

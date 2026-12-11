@@ -11,7 +11,7 @@ Last reviewed: **4 December 2026**. Platform behaviour changes. Re-check the lin
 
 ## GDAP
 
-- GDAP permissions are assigned to partner security groups for a customer-approved relationship. Microsoft documents an upper limit of 100 security groups per customer. The MVP counts unique groups used by GDAP mappings, warns at 80 and reports more than 100 as an error. [Microsoft Learn: grant granular permissions to security groups](https://learn.microsoft.com/en-us/partner-center/gdap-assign-azure-ad-roles)
+- GDAP permissions are assigned to partner security groups for a customer-approved relationship. Microsoft documents an upper limit of 100 security groups per customer. The MVP counts unique mapped groups in the selected customer scope, or in the base blueprint when it has no customer profiles. It warns at 80 and reports more than 100 as an error. When profiles exist, a combined base count of 80 or more is informational. [Microsoft Learn: grant granular permissions to security groups](https://learn.microsoft.com/en-us/partner-center/gdap-assign-azure-ad-roles)
 - The planning picker includes the built-in role snapshot from Microsoft Entra. Entries identify mentions in public Partner Center guidance and Microsoft’s privileged-role labels. Partner Center availability, workload support, and customer approval still need checking for each relationship. [Microsoft Entra role reference](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference) · [Microsoft Learn: GDAP FAQ](https://learn.microsoft.com/en-us/partner-center/gdap-faq)
 - The designer records active nesting under GDAP-mapped groups and warns when a mapping uses a group with nested members. Verify the resulting access in each intended workload, including after PIM activation and expiry. Microsoft documents direct user membership on the GDAP group and PIM on that group. [Microsoft Learn: grant granular permissions to security groups](https://learn.microsoft.com/en-us/partner-center/gdap-assign-azure-ad-roles) · [Microsoft Learn: GDAP FAQ](https://learn.microsoft.com/en-us/partner-center/customers/gdap-faq)
 
@@ -33,6 +33,7 @@ Last reviewed: **4 December 2026**. Platform behaviour changes. Re-check the lin
 
 ### Export limitations
 
+- The app requires at least one Lighthouse mapping and no validation errors in the chosen scope before offering a base or customer ARM download.
 - The picker includes the Azure built-in role snapshot, including entries excluded from Lighthouse export. Export emits only roles that pass static checks on the published permissions. Owner, DataActions, restricted authorization operations, roles flagged as deprecated or retired, and managed-identity-only User Access Administrator stay out of the generated template. [Azure built-in roles](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles)
 - Principal object IDs are zero-GUID placeholders keyed by the model's group IDs. Replace them during review.
 - When approval is required, one parameterised approver principal is shared by the generated template. The model does not yet represent multiple approvers (Microsoft supports up to ten).

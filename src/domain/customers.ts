@@ -1,4 +1,4 @@
-import { groupStaffEligibility } from "./access-policies";
+import { groupStaffEligibility, listAccessPolicies, policyCriteria } from "./access-policies";
 import { listPersonaMappings, mappingKey } from "./mappings";
 import type { Blueprint, CustomerProfile } from "./types";
 
@@ -45,19 +45,43 @@ export function currentOverrides(blueprint: Blueprint, profile: CustomerProfile)
   };
 }
 
+export function createCustomerBlueprintExport(blueprint: Blueprint, profile: CustomerProfile): Blueprint {
+  const scoped = resolveCustomerBlueprint(blueprint, profile);
+  const accessPolicies = listAccessPolicies(blueprint).filter(({ id }) => id === profile.accessPolicyId);
+  const assuranceIds = new Set(scoped.staffAssurances?.map(({ id }) => id));
+  for (const policy of accessPolicies) {
+    const criteria = policyCriteria(policy);
+    for (const id of criteria.assuranceIds) assuranceIds.add(id);
+    for (const { assuranceIds: countryAssuranceIds } of criteria.countryRequirements ?? []) {
+      for (const id of countryAssuranceIds) assuranceIds.add(id);
+    }
+  }
+
+  return {
+    ...scoped,
+    customerProfiles: [{ ...profile, excludedPersonaIds: [], excludedMappings: [] }],
+    accessPolicies,
+    ...(blueprint.staffAssurances && {
+      staffAssurances: blueprint.staffAssurances.filter(({ id }) => assuranceIds.has(id))
+    })
+  };
+}
+
 export function sharedAccessFindings(blueprint: Blueprint, profile: CustomerProfile): string[] {
   const effective = resolveCustomerBlueprint(blueprint, profile);
   const active = effective.personas.flatMap(listPersonaMappings);
   const activeIds = new Set(active.map(mappingKey));
-  const groupNames = new Map(blueprint.groups.map(({ id, name }) => [id, name]));
+  const groups = new Map(blueprint.groups.map((group) => [group.id, group]));
+  const groupName = (id: string) => groups.get(id)?.name || id;
   const findings = new Set<string>();
   const excludedIds = new Set(profile.excludedPersonaIds);
+  const excludedPersonasByGroup = new Map<string, Set<string>>();
   for (const persona of blueprint.personas) {
     if (excludedIds.has(persona.id)) {
       for (const groupId of persona.groupIds) {
-        if (active.some((mapping) => mapping.groupId === groupId)) {
-          findings.add(`${persona.name} is excluded, but ${groupNames.get(groupId) ?? groupId} still carries customer access. Review group membership.`);
-        }
+        const names = excludedPersonasByGroup.get(groupId) ?? new Set<string>();
+        names.add(persona.name);
+        excludedPersonasByGroup.set(groupId, names);
       }
     }
     for (const mapping of listPersonaMappings(persona)) {
@@ -65,7 +89,34 @@ export function sharedAccessFindings(blueprint: Blueprint, profile: CustomerProf
       const shared = active.some((other) => other.groupId === mapping.groupId && other.provider === mapping.provider &&
         (other.roleDefinitionId ?? other.role).toLowerCase() === (mapping.roleDefinitionId ?? mapping.role).toLowerCase());
       if (shared) {
-        findings.add(`${mapping.provider} ${mapping.role} remains on ${groupNames.get(mapping.groupId) ?? mapping.groupId} through another persona.`);
+        findings.add(`${mapping.provider} ${mapping.role} remains on ${groupName(mapping.groupId)} through another persona.`);
+      }
+    }
+  }
+
+  if (excludedPersonasByGroup.size === 0) return [...findings];
+
+  const mappingsByGroup = new Map<string, Set<string>>();
+  for (const mapping of active) {
+    const roles = mappingsByGroup.get(mapping.groupId) ?? new Set<string>();
+    roles.add(`${mapping.provider} ${mapping.role}`);
+    mappingsByGroup.set(mapping.groupId, roles);
+  }
+  for (const [rootId, roles] of mappingsByGroup) {
+    const pending = [{ id: rootId, path: [groupName(rootId)] }];
+    const visited = new Set([rootId]);
+    for (const { id, path } of pending) {
+      for (const persona of excludedPersonasByGroup.get(id) ?? []) {
+        if (id === rootId) {
+          findings.add(`${persona} is excluded, but ${groupName(id)} still carries customer access. Review group membership.`);
+        } else {
+          findings.add(`${persona} is excluded, but ${[...roles].join(", ")} may still be available through ${path.join(" → ")}. Verify nested membership and access in the intended workloads.`);
+        }
+      }
+      for (const child of groups.get(id)?.nestedGroupIds ?? []) {
+        if (visited.has(child)) continue;
+        visited.add(child);
+        pending.push({ id: child, path: [...path, groupName(child)] });
       }
     }
   }

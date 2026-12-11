@@ -65,6 +65,8 @@ The CI workflow can deploy the exact build that passed type checking and tests o
 
 To pause automatic deployments, set `AZURE_PREVIEW_ENABLED` to `false` or remove it. Use App Service controls to stop or start the Web App separately. CI checks and GitHub Pages publication can continue while the preview is stopped.
 
+Before re-enabling preview deployment, verify that an approved account can load the app and a signed-in account outside the allowlist is denied. CI checks the App Service authentication flags. The invite-only restriction depends on the configured Entra identity allowlist. [Microsoft Entra authorization checks](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-provider-aad)
+
 ## Azure App Service on Linux
 
 A Linux Web App using the built-in Node.js stack can serve the same ZIP with PM2. After publishing the package to `/home/site/wwwroot`, set the app's **Startup Command** to the following. App Service supplies `PORT` to the Node.js container. Apply the same sign-in controls as for the Windows path if this is a private preview. [App Service Node.js startup commands](https://learn.microsoft.com/en-us/azure/app-service/configure-language-nodejs) · [PM2 static file serving](https://pm2.keymetrics.io/docs/usage/expose/)
@@ -84,3 +86,5 @@ GitHub Pages can serve `dist/` through a separate GitHub Actions deployment work
 1. After making the repository public, choose **Settings → Pages → Build and deployment → Source → GitHub Actions**. [Choose a Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 2. Push to `main` to publish the public demo automatically, or open **Actions → Publish public demo → Run workflow** and select `main` to publish manually. The workflow tests and builds the app, uploads `dist/`, and publishes it to the `github-pages` environment. [Pages workflow setup](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 3. Find the public URL in **Settings → Pages** after the workflow succeeds. Each site has its own browser storage, so use YAML or JSON export and import to move a blueprint between them.
+
+Manage the public demo hostname under **Settings → Pages → Custom domain**. GitHub ignores the repository's `CNAME` file when Pages publishes through a custom Actions workflow. [GitHub Pages custom domain troubleshooting](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/troubleshooting-custom-domains-and-github-pages#cname-errors)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { freshSample } from "./sample";
+import { buildAccessReview } from "./report";
 import { validateBlueprint } from "./validation";
 import type { AccessGroup } from "./types";
 
@@ -83,11 +84,21 @@ describe("validateBlueprint", () => {
       lighthouse: []
     }];
 
-    expect(validateBlueprint(blueprint)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ provider: "GDAP", title: "Customer security-group limit exceeded", severity: "error" })
-      ])
-    );
+    const persona = blueprint.personas[0];
+    const limit = expect.objectContaining({ provider: "GDAP", title: "Customer security-group limit exceeded", severity: "error" });
+    const full = { id: "full", name: "Full", description: "", excludedMappings: [], excludedPersonaIds: [] };
+    const markExcluded = ({ id }: { id: string }) => ({ id, personaId: persona.id, provider: "GDAP" as const });
+    const first = { ...full, id: "first", name: "First", excludedMappings: persona.gdap.slice(51).map(markExcluded) };
+    const second = { ...full, id: "second", name: "Second", excludedMappings: persona.gdap.slice(0, 51).map(markExcluded) };
+
+    delete blueprint.customerProfiles;
+    expect(validateBlueprint(blueprint)).toContainEqual(limit);
+    blueprint.customerProfiles = [first, second, full];
+    expect(validateBlueprint(blueprint)).not.toContainEqual(limit);
+    expect(validateBlueprint(blueprint)).toContainEqual(expect.objectContaining({ title: "Combined blueprint GDAP groups", severity: "info" }));
+    expect(buildAccessReview(blueprint, first).findings).not.toContainEqual(limit);
+    expect(buildAccessReview(blueprint, second).findings).not.toContainEqual(limit);
+    expect(buildAccessReview(blueprint, full).findings).toContainEqual(limit);
   });
 });
 

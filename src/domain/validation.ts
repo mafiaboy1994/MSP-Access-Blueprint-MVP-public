@@ -1,5 +1,5 @@
 import { findGdapRole, findLighthouseRole } from "./catalogs";
-import { groupStaffEligibility, listAccessPolicies, listStaffAssurances, policyCriteria, policyCriteriaProblems, staffCriteriaProblems } from "./access-policies";
+import { customerPolicyFindings, groupStaffEligibility, listAccessPolicies, listStaffAssurances, policyCriteria, policyCriteriaProblems, staffCriteriaProblems } from "./access-policies";
 import { currentOverrides } from "./customers";
 import { listPersonaMappings, mappingKey } from "./mappings";
 import { API_VERSION, BLUEPRINT_KIND, type Blueprint, type LighthouseAssignment } from "./types";
@@ -79,6 +79,13 @@ export function validateBlueprint(blueprint: Blueprint): ValidationIssue[] {
     if (stale) {
       add("warning", "Blueprint", "Customer overrides reference removed items", `${profile.name} has ${stale} unavailable exclusion(s). Review the profile before exporting customer access.`, `customerProfiles.${profile.id}`);
     }
+  }
+  const [wholeBlueprintProfile] = blueprint.customerProfiles ?? [];
+  if (blueprint.customerProfiles?.length === 1 && wholeBlueprintProfile &&
+      !wholeBlueprintProfile.excludedPersonaIds.length && !wholeBlueprintProfile.excludedMappings.length) {
+    // A single profile without exclusions applies to the base too, including after a scoped YAML import.
+    issues.push(...customerPolicyFindings(blueprint, wholeBlueprintProfile, blueprint)
+      .filter(({ path }) => path?.startsWith("groups.")));
   }
   const normalizedNames = new Map<string, string>();
   for (const group of blueprint.groups) {
@@ -264,7 +271,9 @@ export function validateBlueprint(blueprint: Blueprint): ValidationIssue[] {
     }
   }
 
-  if (gdapGroups.size > 100) {
+  if (blueprint.customerProfiles?.length && gdapGroups.size >= 80) {
+    add("info", "GDAP", "Combined blueprint GDAP groups", `${gdapGroups.size} unique groups are mapped across the base blueprint. Select a customer in Access review to check the 100-group limit for that scope.`);
+  } else if (gdapGroups.size > 100) {
     add("error", "GDAP", "Customer security-group limit exceeded", `${gdapGroups.size} unique groups are mapped; Partner Center documents a maximum of 100 per customer.`);
   } else if (gdapGroups.size >= 80) {
     add("warning", "GDAP", "Approaching customer security-group limit", `${gdapGroups.size} of the documented 100 groups per customer are mapped.`);

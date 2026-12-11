@@ -6,9 +6,7 @@ The latest commit on the default branch is supported during the pre-release peri
 
 ## Reporting
 
-Do not open a public issue for a vulnerability that could expose imported blueprint data or produce unsafe deployment output. Contact the repository owner privately using the security-reporting method configured on the eventual GitHub repository.
-
-Until a private reporting address exists, do not publish the repository as production-ready. This scaffold intentionally contains no credentials, tenant connection or deployment action.
+Use **Report a vulnerability** on the [repository’s Security tab](https://github.com/mafiaboy1994/MSP-Access-Blueprint-MVP-public/security) if private vulnerability reporting is available. If the button is unavailable, contact the repository owner through an existing private channel. Keep vulnerability details out of public issues and use fictional blueprints in reports.
 
 ## Data handling
 

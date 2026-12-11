@@ -12,6 +12,7 @@ import {
   findGdapRole,
   findLighthouseRole,
   groupUsage,
+  lighthouseExportBlocker,
   makeId,
   missingAccessLevels,
   parseBlueprint,
@@ -591,6 +592,7 @@ function App() {
   const profileDialog = useRef<HTMLDialogElement>(null);
   const issues = useMemo(() => validateBlueprint(blueprint), [blueprint]);
   const counts = useMemo(() => validationCounts(issues), [issues]);
+  const lighthouseBlocker = lighthouseExportBlocker(blueprint, issues);
   const selectedPersona = blueprint.personas.find((persona) => persona.id === selectedPersonaId) ?? blueprint.personas[0];
   const workloadPersona = blueprint.personas.find((persona) => persona.id === workloadPersonaId);
   const modelSlug = blueprint.metadata.name.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -637,6 +639,7 @@ function App() {
     setToast(`${format.toUpperCase()} blueprint downloaded locally.`);
   };
   const exportLighthouse = () => {
+    if (lighthouseBlocker) return;
     const result = createLighthouseTemplate(blueprint);
     download(`${JSON.stringify(result.template, null, 2)}\n`, `${safeName}.lighthouse.template.json`, "application/json");
     setToast([
@@ -714,7 +717,11 @@ function App() {
               <summary aria-label="More export options">⌄</summary>
               <div className="menu-popover">
                 <button type="button" onClick={() => exportBlueprint("json")}><b>Blueprint JSON</b><span>Machine-readable model</span></button>
-                <button type="button" onClick={exportLighthouse}><b>Lighthouse ARM template</b><span>Base blueprint before customer exclusions</span></button>
+                <button type="button" disabled={Boolean(lighthouseBlocker)} onClick={exportLighthouse}
+                  aria-describedby={lighthouseBlocker ? "base-lighthouse-blocker" : undefined}>
+                  <b>Lighthouse ARM template</b><span>Base blueprint before customer exclusions</span>
+                </button>
+                {lighthouseBlocker && <small id="base-lighthouse-blocker">{lighthouseBlocker}</small>}
               </div>
             </details>
           </div>}
@@ -751,7 +758,7 @@ function App() {
             <div><span className={`status-dot${autosaveFailed ? " save-failed" : ""}`} aria-hidden="true" /><span>{safeName}</span>
               {!autosaveFailed && <small>{lastSave.blueprint === activeBlueprint ? "Autosaved locally" : "Saving locally…"}</small>}
             </div>
-            <div className={`review-status ${counts.error ? "blocked" : "ready"}`}>{counts.error ? `${counts.error} issue${counts.error === 1 ? "" : "s"} blocking clean export` : "Ready for peer review"}</div>
+            <div className={`review-status ${counts.error ? "blocked" : "ready"}`}>{counts.error ? `${counts.error} error${counts.error === 1 ? "" : "s"} blocking ARM export` : "Ready for peer review"}</div>
           </div>}
           {!reviewView && <BlueprintSetup blueprint={blueprint} onChange={setBlueprint} />}
           {view === "compare" ? <CompareWorkspace blueprint={blueprint} baseline={baseline} onBaseline={setBaseline} />

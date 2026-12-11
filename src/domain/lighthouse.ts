@@ -1,5 +1,6 @@
 import { findLighthouseRole } from "./catalogs";
 import type { Blueprint, LighthouseAssignment } from "./types";
+import type { ValidationIssue } from "./validation";
 
 type JsonObject = Record<string, unknown>;
 
@@ -24,6 +25,14 @@ export interface LighthouseExport {
   includedAssignments: number;
   omittedAssignments: number;
   duplicateAssignments: number;
+}
+
+export function lighthouseExportBlocker(blueprint: Blueprint, findings: readonly ValidationIssue[]): string | undefined {
+  const error = findings.find(({ severity }) => severity === "error");
+  if (error) return `Resolve validation errors before downloading the template. ${error.title}.`;
+  if (!blueprint.personas.some(({ lighthouse }) => lighthouse.length > 0)) {
+    return "Add a Lighthouse assignment before downloading the template.";
+  }
 }
 
 export function createLighthouseTemplate(blueprint: Blueprint): LighthouseExport {
