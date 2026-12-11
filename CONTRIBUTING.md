@@ -25,15 +25,15 @@ Blueprint schema changes should preserve import compatibility when practical. Du
 
 Every pull request into `main` must advance the app by one semantic version increment. Group related changes in a single PR so they share one version. Use patch for fixes, documentation and maintenance, minor for features, and major for a deliberate major release. The app header shows the version from `package.json`. The blueprint document schema has its own version.
 
-On `dev` or your working branch, fetch `main` and choose one increment before opening the PR. For a patch, run the following commands.
+On `dev` or your working branch, fetch `main` and choose one increment before opening the PR.
 
 ```sh
 git fetch origin
-npm run version:bump -- patch
+npm run version:pick
 npm run version:check -- origin/main
 ```
 
-Use `minor` or `major` when appropriate. The bump is calculated from your local `origin/main` ref. You can supply another Git ref as the last argument. Repeating the same bump against the same base keeps the selected version. Commit the changes to `package.json` and `package-lock.json` with your PR. The release workflow creates the tag and GitHub Release after CI passes on `main`. If another PR merges first, update your working branch from `main` and run the command again against the new base.
+The picker previews the patch, minor, and major versions. See the [versioning guide](docs/versioning.md) for direct commands, alternate Git refs, and how to update a bump if another PR merges first.
 
 For maintainers, wait for the `verify` job in the **CI** workflow to run on the first PR. Then configure an active branch ruleset for `main` under **Settings → Rules → Rulesets**. Require a pull request, require the `verify` check from GitHub Actions, and require the branch to be up to date before merging. Leave the bypass list empty if the rule should also apply to maintainers. [GitHub branch rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
 
