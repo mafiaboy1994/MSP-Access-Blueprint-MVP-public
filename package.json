@@ -12,6 +12,7 @@
     "refresh:roles": "node scripts/refresh-role-catalogues.mjs",
     "version:check": "node scripts/version.mjs check",
     "version:bump": "node scripts/version.mjs bump",
+    "version:pick": "node scripts/version.mjs pick",
     "typecheck": "tsc -b --pretty false",
     "check": "npm run version:check && npm run typecheck && npm test && npm run build"
   },
