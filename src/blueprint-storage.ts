@@ -1,7 +1,8 @@
 import { parseBlueprint } from "./domain/serialization";
 import type { Blueprint } from "./domain/types";
 
-const storageKey = "msp-access-blueprint:v1alpha1";
+const storageKey = "msp-access-blueprint:v1";
+const legacyStorageKey = "msp-access-blueprint:v1alpha1";
 const browserStorage = () => window.localStorage;
 type StorageProvider = () => Pick<Storage, "getItem" | "setItem">;
 
@@ -12,7 +13,8 @@ type LoadedBlueprint =
 export function loadSavedBlueprint(getStorage: StorageProvider = browserStorage): LoadedBlueprint {
   let saved: string | null;
   try {
-    saved = getStorage().getItem(storageKey);
+    const storage = getStorage();
+    saved = storage.getItem(storageKey) ?? storage.getItem(legacyStorageKey);
   } catch {
     return { blueprint: null, error: "unavailable" };
   }

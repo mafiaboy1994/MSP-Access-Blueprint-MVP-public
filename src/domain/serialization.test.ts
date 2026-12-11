@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sampleYaml from "../../public/samples/fictional-blueprint.yaml?raw";
+import { explicitCustomerAccess, resolveCustomerBlueprint } from "./customers";
 import { freshSample } from "./sample";
 import { parseBlueprint, serializeBlueprint } from "./serialization";
 
@@ -13,6 +14,26 @@ describe("blueprint serialization", () => {
     const serialized = serializeBlueprint(blueprint, format);
     const parsed = parseBlueprint(serialized, `model.${format}`);
     expect(parsed).toEqual(blueprint);
+  });
+
+  it("upgrades a legacy YAML blueprint and preserves inherited access with exclusions", () => {
+    const legacy = sampleYaml.replace(/^apiVersion: .*$/m, "apiVersion: accessblueprint.dev/v1alpha1");
+    const migrated = parseBlueprint(legacy);
+    const customer = migrated.customerProfiles![0];
+    expect(migrated).toEqual(freshSample());
+    expect(customer.accessSelection).toBeUndefined();
+    expect(customer.excludedMappings.length).toBeGreaterThan(0);
+    expect(serializeBlueprint(migrated, "yaml")).toMatch(/^apiVersion: accessblueprint\.dev\/v1\n/);
+  });
+
+  it("preserves explicit access in a legacy-version draft created before the format bump", () => {
+    const blueprint = freshSample();
+    const customer = blueprint.customerProfiles![0];
+    customer.accessSelection = explicitCustomerAccess([blueprint.personas[0]]);
+    const migrated = parseBlueprint(JSON.stringify({ ...blueprint, apiVersion: "accessblueprint.dev/v1alpha1" }), "draft.json");
+    expect(migrated).toEqual(blueprint);
+    const reloaded = parseBlueprint(serializeBlueprint(migrated, "yaml"));
+    expect(resolveCustomerBlueprint(reloaded, reloaded.customerProfiles![0]).personas).toHaveLength(1);
   });
 
   it("rejects a document with a different API version", () => {

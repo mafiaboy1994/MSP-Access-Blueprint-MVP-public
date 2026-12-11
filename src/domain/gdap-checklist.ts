@@ -1,16 +1,5 @@
-import { groupStaffEligibility } from "./access-policies";
-import { gdapSetupRoutes, markdownText, type AccessReview, type GdapSetupRoute } from "./report";
-
-interface ChecklistItem {
-  id: string;
-  label: string;
-  detail?: string;
-}
-
-interface ChecklistSection {
-  title: string;
-  items: ChecklistItem[];
-}
+import { gdapSetupRoutes, type AccessReview, type GdapSetupRoute } from "./report";
+import type { ChecklistSection } from "./setup-groups";
 
 export function buildGdapSetupChecklist(review: AccessReview, route: GdapSetupRoute) {
   const mappings = new Map<string, AccessReview["mappings"][number]>();
@@ -24,38 +13,13 @@ export function buildGdapSetupChecklist(review: AccessReview, route: GdapSetupRo
   const groupsById = new Map(review.model.groups.map((group) => [group.id, group]));
   const relevantGroupIds = new Set([...mappings.values()].map(({ groupId }) => groupId));
   for (const id of relevantGroupIds) {
-    for (const nestedId of groupsById.get(id)?.nestedGroupIds ?? []) relevantGroupIds.add(nestedId);
+    const group = groupsById.get(id);
+    for (const nestedId of group?.nestedGroupIds ?? []) relevantGroupIds.add(nestedId);
+    if (group?.pim.approverGroupId) relevantGroupIds.add(group.pim.approverGroupId);
   }
 
-  const groups = review.groups.filter(({ id }) => relevantGroupIds.has(id));
-  const sections: ChecklistSection[] = [{
-    title: "Create or reuse groups in the partner tenant",
-    items: groups.map((group) => ({
-      id: `group-${group.id}`,
-      label: group.name || group.id,
-      detail: `${group.membership} · ${group.staffAudience}`
-    }))
-  }];
-
-  const nesting = groups.flatMap((parent) =>
-    [...new Set(groupsById.get(parent.id)?.nestedGroupIds)].map((childId) => ({
-      id: JSON.stringify(["nest", parent.id, childId]),
-      label: `Add ${groupsById.get(childId)?.name || childId} as a member of ${parent.name || parent.id}.`
-    }))
-  );
-  if (nesting.length) sections.push({ title: "Nest groups", items: nesting });
-
-  const pim = groups.filter(({ id }) => groupsById.get(id)?.pim.enabled).map((group) => {
-    const modelGroup = groupsById.get(group.id)!;
-    return {
-      id: `pim-${group.id}`,
-      label: `Configure PIM for Groups membership settings on ${group.name || group.id}.`,
-      detail: `${group.pim}. ${groupStaffEligibility(modelGroup) === "nested-only"
-        ? "This group is planned for nested membership. Confirm how eligibility will be assigned."
-        : "Assign approved staff as eligible members."}${modelGroup.pim.requireApproval ? " Select approvers in Entra." : ""}`
-    };
-  });
-  if (pim.length) sections.push({ title: "Configure PIM", items: pim });
+  const groups = review.model.groups.filter(({ id }) => relevantGroupIds.has(id));
+  const sections: ChecklistSection[] = [];
 
   const cipp = route === "cipp";
   const roles: ChecklistSection = {
@@ -86,19 +50,12 @@ export function buildGdapSetupChecklist(review: AccessReview, route: GdapSetupRo
       id: "verify-roles",
       label: "Test the intended customer tasks with an approved test account.",
       detail: [
-        nesting.length ? "Check that the target workloads recognise the nested members." : "",
-        pim.length ? "Verify access before activation, during activation and after expiry." : ""
+        groups.some(({ nestedGroupIds }) => nestedGroupIds.length) ? "Check that the target workloads recognise the nested members." : "",
+        groups.some(({ pim }) => pim.enabled || pim.policyUnrecorded) ? "Verify access before activation, during activation and after expiry." : ""
       ].filter(Boolean).join(" ")
     }]
   });
 
-  const groupPaths = new Set([...relevantGroupIds].flatMap((id) => [
-    `groups.${id}`, `groups.${id}.nestedGroupIds`, `groups.${id}.staffEligibility`
-  ]));
-  const findings = review.findings.filter((issue) => issue.severity !== "info" && (
-    issue.provider === "GDAP" || groupPaths.has(issue.path ?? "") ||
-    (issue.provider === "Customer policy" && !issue.path?.startsWith("groups."))
-  ));
   const rolesPerGroup = new Map<string, number>();
   for (const { groupId } of mappings.values()) rolesPerGroup.set(groupId, (rolesPerGroup.get(groupId) ?? 0) + 1);
   const cippConflicts = cipp ? [...rolesPerGroup].filter(([, count]) => count > 1).map(([id]) =>
@@ -106,39 +63,8 @@ export function buildGdapSetupChecklist(review: AccessReview, route: GdapSetupRo
   ) : [];
 
   return {
-    scope: review.scope,
-    blueprintName: review.model.metadata.name,
-    staffPolicy: review.staffPolicy,
     route: gdapSetupRoutes.find(({ id }) => id === route)!,
-    sections: sections.filter(({ items }) => items.length > 0),
-    findings,
+    providerSections: sections,
     cippConflicts
   };
-}
-
-export function gdapChecklistMarkdown(checklist: NonNullable<ReturnType<typeof buildGdapSetupChecklist>>, completed: ReadonlySet<string>): string {
-  const { scope, blueprintName, staffPolicy, route, sections, findings, cippConflicts } = checklist;
-  return [
-    `# GDAP setup checklist · ${markdownText(scope)}`,
-    "",
-    `**Blueprint** ${markdownText(blueprintName)}`,
-    `**Setup path** ${route.name}`,
-    ...(staffPolicy ? [`**Customer access policy** ${markdownText(staffPolicy)}`] : []),
-    "",
-    ...(findings.length || cippConflicts.length ? [
-      "## Findings to review before setup",
-      "",
-      ...findings.map(({ severity, title, detail }) => `- **${severity}** · ${markdownText(`${title}. ${detail}`)}`),
-      ...cippConflicts.map((detail) => `- **CIPP** · ${markdownText(detail)}`),
-      ""
-    ] : []),
-    ...sections.flatMap(({ title, items }) => [
-      `## ${title}`,
-      "",
-      ...items.map(({ id, label, detail }) => `- [${completed.has(id) ? "x" : " "}] ${markdownText(label)}${detail ? ` · ${markdownText(detail)}` : ""}`),
-      ""
-    ]),
-    `[${route.sourceLabel}](${route.source})`,
-    ""
-  ].join("\n");
 }

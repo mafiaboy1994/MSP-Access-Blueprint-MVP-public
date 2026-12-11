@@ -4,9 +4,9 @@
 
 A credential-free, browser-based access model designer for Microsoft cloud service providers. It helps an MSP or CSP describe personas, partner-tenant groups and provider-specific role mappings across CIPP, GDAP, Microsoft Entra PIM and Azure Lighthouse.
 
-The **Community preview** runs locally in your browser without a tenant connection. To try it, load the **Managed Azure example**, open **Access review**, and select a fictional customer to see the access it would receive.
+The **Community preview** runs locally in your browser without a tenant connection. To try it, load the **Team-based MSP example**, open **Access review**, and select a fictional customer to see the access it would receive.
 
-> **Clean-room status:** this repository was created from scratch using public product documentation and fictional data. Before publishing it, confirm ownership and any employer approval required by your contract. Do not add customer exports, internal scripts, company naming standards or proprietary access policies.
+> The designer uses public product documentation. Bundled profiles use fictional group names and identifiers. The Managed Services Operating Model preserves the structure of a reference design with those details replaced. Keep customer exports, live identifiers and internal scripts out of the repository.
 
 ## What works
 
@@ -16,12 +16,12 @@ The **Community preview** runs locally in your browser without a tenant connecti
 - Model permanent and eligible Lighthouse assignments with activation policy settings.
 - Add Reader, Operator and Administrator groups to a persona and search the offline GDAP and Azure Lighthouse role catalogues.
 - See a relationship map and continuous errors, warnings and provider notes.
-- Compare blueprint versions, configure customer exclusions, and download visual or Markdown access reviews.
+- Compare blueprint versions, select customer access, and download visual or Markdown access reviews.
 - Share partner groups between personas and add reusable workloads to existing personas.
 - Import and export the native blueprint as local YAML or JSON.
 - Export a parameterised, reviewable Azure Lighthouse subscription ARM template.
 - Autosave the current model in browser local storage.
-- Start from an editable job-function example, a team-based MSP example, or a blank blueprint.
+- Start from an Azure quick start, a team-based example, a governed example, the advanced operating model, or a blank blueprint.
 
 ## Five-minute start
 
@@ -32,7 +32,19 @@ npm install
 npm run dev
 ```
 
-Open the local address shown by Vite. Choose **Managed Azure example** for job-function personas, **Team-based MSP example** for access organised by team and activation tier, or **Blank blueprint** to start from scratch. Use **Import** to continue a saved YAML or JSON file. The browser autosaves one active blueprint. Use **Starting profiles** to choose a different starting point. Download your current YAML from the confirmation screen if you want to keep a copy before replacing it.
+Open the local address shown by Vite and choose a starting profile.
+
+| Profile | Choose this if you want to |
+| --- | --- |
+| Team-based MSP example | Set what each service team can do for each customer |
+| Azure Operations Quick Start | Set up routine Azure support with Lighthouse and Entra PIM |
+| Governed MSP example | Plan separate access groups and named staff approvals for individual customers |
+| Managed Services Operating Model | Review a complete fictional design spanning teams, platform administration and Partner Center |
+| Blank blueprint | Build around your own requirements or start from scratch |
+
+Open **Where to find specific access** in the picker to find specialist workloads. Use **Add persona → By job function** to add one GDAP or CIPP workload to your current blueprint.
+
+Use **Import** to continue a saved YAML or JSON file. The browser autosaves one active blueprint. Use **Starting profiles** to choose a different starting point. Download your current YAML from the confirmation screen if you want to keep a copy before replacing it.
 
 If browser storage is full or unavailable, you can keep editing in the open tab. Use **Export a copy** in the autosave notice to save the full blueprint as YAML. The app retries autosave when you edit again.
 
@@ -40,86 +52,47 @@ Use **Theme** in the header to choose **Light**, **Dark**, or **System**. Your b
 
 Use **+** next to **Personas**, then choose **By job function** to search 25 starters such as Service Desk Analyst, SOC Analyst, Cloud Engineer and Service Delivery Manager. Each starter opens an editable draft with groups and provider role mappings. Review the mappings and set staff eligibility for your customer before selecting **Add to blueprint**. Use **By task** for a specific access need or **Blank persona** to start from scratch.
 
-Job function starters use direct group membership. Where elevation is needed, enable eligible membership in the group that holds the provider role. The Managed Azure example also demonstrates separate staff groups nested inside provider groups. [Microsoft Entra governance guidance](https://learn.microsoft.com/en-us/entra/id-governance/best-practices-secure-id-governance#preventing-lateral-movement)
+Job function starters use direct group membership. Where elevation is needed, enable eligible membership in the group that holds the provider role. The Azure Operations Quick Start also demonstrates separate staff groups nested inside provider groups. [Microsoft Entra governance guidance](https://learn.microsoft.com/en-us/entra/id-governance/best-practices-secure-id-governance#preventing-lateral-movement)
 
 ### Add a workload to a persona
 
 Select an existing persona in **Designer** and choose **Add workload** under **Entra groups & PIM**. For example, **Sentinel Response** suggests Microsoft Sentinel Responder, **VM Operations** suggests Virtual Machine Contributor, and **GDAP Helpdesk** suggests Helpdesk Administrator.
 
-Review and edit the proposed group, staff eligibility, PIM settings, and role mappings. If an existing group has the same provider role and assignment settings, you can explicitly reuse it. Review its existing roles, nested membership, and PIM settings before sharing it. Choose **Add to persona** to apply the draft. Customer profiles that include the persona inherit the new mappings. Use **Customers** for any exclusions and **Access review** to check the resulting plan.
+Review and edit the proposed group, staff eligibility, PIM settings, and role mappings. If an existing group has the same provider role and assignment settings, you can explicitly reuse it. Review its existing roles, nested membership, and PIM settings before sharing it. Choose **Add to persona** to apply the draft. Use **Customers** to select new mappings for each explicit customer profile, then check the resulting plan in **Access review**. Previously saved inheritance profiles include new mappings automatically.
 
-### Managed Azure example
+### Azure Operations Quick Start
 
-The fictional example uses the same job functions as the starter picker. The three customer audiences have distinct groups and editable access policies. The General example also includes Service Delivery Manager with a CIPP reporting role and Account Manager with a reporting group.
+Choose this profile to design Azure access around individual jobs. The General, UK-based and UK SC example customers each start with four personas for cloud engineering, Azure operations, service monitoring and FinOps.
 
-| Customer scope | Staff eligibility | Example Azure access |
-| --- | --- | --- |
-| General | Any approved staff | Standing Reader, with PIM elevation for monitoring or VM changes |
-| UK-based | Approved staff based in the UK | Same role pattern through separate UK groups |
-| UK SC | Approved staff based in the UK with SC clearance | Same role pattern through separate UK SC groups |
-
-The **Service Desk Analyst** handles directory and helpdesk tasks. The **Azure Operations Engineer** has a separate monitoring group. See [Set up an Azure Lighthouse mapping](#set-up-an-azure-lighthouse-mapping) for the Designer steps.
-
-Partner Center roles are assigned to dedicated GDAP groups. In each audience, **GDAP Helpdesk** holds **Helpdesk Administrator** and contains the PIM-enabled **Support Operator** group. **GDAP Directory Readers** holds **Directory Readers** and contains **Support Reader**. The design flags nested GDAP paths for testing in the intended workloads. CIPP Support has its own PIM group and fictional CIPP role name. [Partner Center security-group assignments](https://learn.microsoft.com/en-us/partner-center/gdap-assign-azure-ad-roles) · [Partner Center GDAP FAQ](https://learn.microsoft.com/en-us/partner-center/customers/gdap-faq)
-
-Each audience includes **26 GDAP role mappings**, including all 15 roles in [CIPP's recommended role list](https://docs.cipp.app/setup/maintaining-cipp/recommended-roles).
-
-| Persona | GDAP roles |
+| Routine visibility | Controlled changes |
 | --- | --- |
-| Service Desk Analyst | Directory Readers, Helpdesk Administrator |
-| Identity Administrator | User Administrator, Authentication Policy Administrator, Privileged Authentication Administrator, Privileged Role Administrator |
-| Application and Domain Administrator | Application Administrator, Domain Name Administrator |
-| Microsoft 365 Security Administrator | Security Administrator, Cloud App Security Administrator |
-| Microsoft 365 Security Reviewer | Security Reader |
-| Microsoft 365 Incident Responder | Security Operator |
-| Endpoint Administrator | Cloud Device Administrator, Intune Administrator |
-| Microsoft 365 Collaboration Administrator | Exchange Administrator, SharePoint Administrator, Teams Administrator, Teams Telephony Administrator, Teams Devices Administrator |
-| Teams Communications Support Specialist | Teams Communications Support Engineer, Teams Communications Support Specialist |
-| Billing Administrator | Billing Administrator |
-| Licensing Specialist | License Administrator |
-| Microsoft 365 Service Support Specialist | Service Support Administrator |
-| Tenant Reviewer | Global Reader, Reports Reader |
+| Azure Reader, Monitoring Reader and Cost Management Reader | Virtual Machine Contributor, Monitoring Contributor and Support Request Contributor through separate PIM groups |
 
-Directory Readers uses a standing group. Each other role has a dedicated GDAP security group and a separate PIM eligibility group with approval, MFA and justification. Use **Customers** to exclude roles outside the agreed service, then verify the resulting plan in **Access review**. CIPP service account permissions are configured separately from staff eligibility. [Partner Center least-privileged roles by task](https://learn.microsoft.com/en-us/partner-center/customers/gdap-least-privileged-roles-by-task)
-
-Each audience also has **15 Azure Lighthouse roles across 16 assignments**. Cloud Engineer and Azure Operations Engineer each use Reader.
-
-| Persona | Standing access | Access through PIM for Groups |
-| --- | --- | --- |
-| Cloud Engineer | Reader | Virtual Machine Contributor |
-| Azure Service Analyst | Monitoring Reader | — |
-| Azure Operations Engineer | Reader | Monitoring Contributor, Support Request Contributor |
-| SOC Analyst | Security Reader, Microsoft Sentinel Reader | Microsoft Sentinel Responder, Microsoft Sentinel Playbook Operator |
-| Sentinel Engineer | — | Microsoft Sentinel Contributor |
-| Azure Network Engineer | — | Network Contributor |
-| Azure Backup and Recovery Engineer | — | Backup Contributor |
-| FinOps Analyst | Cost Management Reader | — |
-| Azure Resource Administrator | — | Contributor |
-| Azure Delegation Administrator | — | Managed Services Registration Assignment Delete Role |
-
-The Contributor and delegation removal mappings have distinct approval-based activation groups. The role picker shows Log Analytics Reader and Log Analytics Contributor as excluded because their published permissions contain `DataActions`. User Access Administrator through Lighthouse is limited to managed identity role assignment, which requires a delegation setting beyond the MVP schema. [Azure Monitor role definitions](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles/monitor#log-analytics-reader) · [Microsoft Lighthouse role support](https://learn.microsoft.com/en-us/azure/lighthouse/concepts/tenants-users-roles#role-support-for-azure-lighthouse)
-
-Use **Reader** for staff who need direct visibility and **Operator** for specific tasks such as VM changes, incident response or running approved playbooks. Add **Administrator** groups for specialist work such as changing Sentinel configuration or removing a Lighthouse delegation. SDMs and account managers can use the reporting personas. Review the Azure Service Analyst and FinOps Analyst access separately when they also need direct monitoring or cost access. [Microsoft Sentinel roles by task](https://learn.microsoft.com/en-us/azure/sentinel/roles#recommended-role-assignments-for-microsoft-sentinel-users)
-
-Manage Entra group ownership as a separate responsibility for membership and governance. The Designer models membership and role mappings. Azure RBAC **Owner** is excluded from Lighthouse; use the narrowest supported role for each task. [Entra group membership and ownership policies](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/concept-pim-for-groups) · [Microsoft Lighthouse role support](https://learn.microsoft.com/en-us/azure/lighthouse/concepts/tenants-users-roles#role-support-for-azure-lighthouse)
-
-The base blueprint combines all three example audiences. In **Access review**, choose one example customer before downloading a customer-specific template. Each example customer excludes the other audiences from its plan. Review the customer exclusions again when you add a persona or change its mappings.
+Each approval-required activation references a fictional approver group. Review the group membership and select your approvers when configuring Entra. CSP commerce, Azure Manager, Azure Helpdesk and delegation removal are available to select separately in **Customers**. Use **Add persona** to add a GDAP or CIPP job function when the customer contract calls for it.
 
 ### Team-based MSP example
 
-Choose **Team-based MSP example** under **Starting profiles** to see how eight service teams can share provider role groups while keeping staff activation separate. Each persona represents one team's access bundle for one audience. Reader bundles also require PIM activation, and activating one tier does not activate another.
+Use this profile when staff work in service teams and the contract defines the coverage you provide. Staff policies describe who can access the customer. **Standard** permits any approved staff, **UK-based** requires staff based in the UK, and **Secure** additionally requires UK Security Check (SC) clearance.
 
-| Provider | Membership path after activation |
+| Coverage | Included access |
 | --- | --- |
-| GDAP | Staff PIM group → team bundle group → shared security group for one GDAP role |
-| CIPP | Staff PIM group → shared application group for the intended CIPP role |
-| Azure Lighthouse | Staff PIM group → shared security group with the delegated Azure role |
+| Core | Read-only CIPP navigation, directory and reporting access, password support, Azure inventory, monitoring and cost reads, and Azure support requests |
+| Operations | Core plus separate user and endpoint administration, Teams call-quality support, and Azure monitoring, VM, backup and network changes |
+| Security | Operations plus Microsoft 365 security review and response, Sentinel review and response, and approved playbook execution |
 
-For example, **Security Operations · Operator · Secure** activates its own group for the GDAP Security Operator role and, under **Security** Azure coverage, Microsoft Sentinel Responder. **Cloud Engineering · Engineer** uses a separate activation for VM and backup operations. Service Delivery, Account Management and Pre-Sales use Reader bundles. Voice Engineering uses four independent tiers with GDAP and shared CIPP Reader navigation.
+Password Support demonstrates PIM directly on the group that holds the GDAP role. Reporting demonstrates how separate staff groups can share one GDAP target. Validate each nested path in the target workload before activation, while active, and after expiry. Review and select exceptions in **Customers**. Examples include broad Contributor, Teams administration, CSP provisioning and Sentinel configuration. Managed identity role assignment and Log Analytics groups are planning entries for a separate verified access path.
 
-The example pairs three editable staff policies with three Azure coverage levels. **Standard** allows any approved staff, **Restricted** requires staff based in the UK, and **Secure** also requires UK Security Check (SC) clearance. Groups are separate for each audience. **Core** covers Azure visibility, costs and support requests. **Operations** adds monitoring changes, VM operations, backup and networking. **Security** adds Sentinel roles. These coverage levels are examples built with customer mapping exclusions. Review them when adding new mappings, which customer profiles inherit by default.
+### Governed MSP example
 
-Select one of the nine fictional customer profiles in **Access review** to inspect its scoped mappings, open the GDAP checklist for Partner Center or CIPP, or download a parameterised Lighthouse template. Test the nested path in each target workload before, during and after activation. See [documented provider limitations](docs/provider-limitations.md).
+Use this profile when individual customers require named staff approvals. The two **Restricted** customers have independent policy requirements, staff groups, mapped groups and PIM approvers. Secure illustrates UK SC eligibility. The PIM examples use ticket references, activation windows and eligibility limits. Configure approvers and verify staff evidence in the relevant system. PIM records the ticket reference for audit.
+
+FinOps uses Entra Billing Administrator and records billing-only CIPP role intent. Verify the actual CIPP actions and customer scope before binding the group. CSP commerce, support and provisioning are separate manual Partner Center paths.
+
+### Managed Services Operating Model
+
+Use this advanced reference to review the full group graph for Standard, Restricted and Secure across Foundation, Essentials and Advanced. It includes 26 GDAP roles, CIPP platform roles, shared Partner Center agent paths and specialist Azure access. It preserves the fictionalised reference inventory, membership paths, activation policies and service plan authorizations. Restricted means named approval for the example customer. The three plan variants share that customer's named approval requirement.
+
+Shared Partner Center Admin and Helpdesk agent paths require separate review of the live customer bindings. Five activation groups have unrecorded PIM policies. All nine plans can export their supported Lighthouse authorizations, including reviewed managed identity role assignments. Access review and the ARM review summary list access that needs separate setup. The Standard plans include direct Log Analytics roles, and the managed identity allow-lists in all nine plans record Log Analytics Reader for separate verification. Blueprint and report downloads retain the full access design.
 
 ### Set up an Azure Lighthouse mapping
 
@@ -144,22 +117,28 @@ The app loads the checked-in catalogue from `src/domain/role-catalogue.json`. Ma
 
 In **Access review**, choose a customer scope. The **Provider mappings** table shows which partner security group should receive each GDAP role. The downloaded access review explains both setup paths.
 
-Under **GDAP setup checklist**, choose **Partner Center** or **CIPP**. The checklist follows the retained GDAP mappings and nested memberships for that customer, so it includes the partner groups to create or reuse, each parent and child pairing, PIM activation settings, role assignments and verification steps. Check off work as you go and select **Download checklist** to keep a Markdown copy with the checked items. The browser checklist starts fresh when you leave the customer scope. CIPP-specific findings flag groups with multiple roles because the advanced existing-group mapping supports one role per group.
+Under **Customer setup checklist**, choose **Partner Center** or **CIPP** as the GDAP setup route. CIPP-specific findings flag groups with multiple roles because the advanced existing-group mapping supports one role per group.
 
 - **Partner Center.** Request the relationship with the roles the customer needs to approve. After approval, open that customer's admin relationship and assign the approved roles to the corresponding partner security groups. [Request a GDAP relationship](https://learn.microsoft.com/en-us/partner-center/customers/gdap-obtain-admin-permissions-to-manage-customer) · [Assign roles to partner groups](https://learn.microsoft.com/en-us/partner-center/customers/gdap-assign-microsoft-entra-roles)
 - **CIPP.** Build a **Role Template** and review its **Group Mappings**. Use **Map an existing group (Advanced)** to reuse existing partner groups, with one role per group. Use the template for the customer invite and complete onboarding after approval. [CIPP Role Templates](https://docs.cipp.app/user-documentation/tenant/gdap-management/role-templates) · [Mapping existing groups](https://docs.cipp.app/user-documentation/tenant/gdap-management/role-templates/mappings/add) · [CIPP tenant onboarding](https://docs.cipp.app/setup/installation/gdap-invite-wizard)
 
 GDAP mappings can be used without CIPP. The separate **CIPP** panel records custom application-role intent for teams using CIPP itself. The blueprint and review report document the plan for manual use in either tool.
 
+### Customer setup checklist
+
+In **Access review**, select a customer and open the checklist sections in order. They cover scope and approvals, Entra groups and PIM, GDAP and shared Partner Center paths, CIPP application access, Lighthouse, and any access requiring separate setup. The checklist follows that customer's selected access and shows validation and shared-access findings alongside the steps.
+
+Check off work in the browser and select **Download setup checklist** to keep a single Markdown copy. Progress is tracked separately for each customer while you stay in **Access review**, including when you switch between customer scopes.
+
 ## Review workflow
 
 1. In **Compare**, import an earlier YAML or JSON file, or snapshot the current base before making edits. Matching IDs let the comparison distinguish edits from additions and removals. The comparison baseline stays in memory for the current session.
-2. In **Customers**, create a profile and exclude any personas or provider mappings that should be left out. Juniper Harbour is a fictional example where Cloud Engineering retains Reader and excludes eligible Contributor. Each profile inherits subsequent base additions. Recheck exclusions when replacing a base mapping with a newly created one.
+2. In **Customers**, create a profile and select the personas and provider mappings approved for that customer. New profiles begin with an empty selection. New or changed mappings need explicit selection. Existing inheritance profiles keep their saved behaviour. Use **Keep current access as an explicit selection** to convert a profile without changing its current scope.
 3. In the **Designer**, use **Link existing group** to reuse a partner group. Open **Group usage** to see which personas and mappings use it. Unlinking a group removes that persona's mappings to it. Removing a persona keeps its groups available to the rest of the blueprint.
-4. In **Access review**, select the base blueprint or a customer. Choose **Download visual report** for a standalone HTML overview with staff eligibility, role coverage, example access paths and findings. Open it in a browser and use **Print → Save as PDF** to share a PDF. **Download Markdown report** includes detailed assignments, role activation settings, and PIM. **Download customer YAML** saves the resolved design and its selected customer profile. Both base and customer Lighthouse ARM downloads require at least one Lighthouse assignment and zero validation errors for the selected scope. Blueprint and review downloads are still available while you resolve findings.
+4. In **Access review**, select the base blueprint or a customer. Choose **Download visual report** for a standalone HTML overview with staff eligibility, role coverage, example access paths and findings. Open it in a browser and use **Print → Save as PDF** to share a PDF. **Download Markdown report** includes detailed assignments, role activation settings, and PIM. **Download customer YAML** saves the resolved design and its selected customer profile. Lighthouse ARM downloads require at least one assignment and zero validation errors for the selected scope. When an explicit customer profile selects fewer Lighthouse assignments than the base, choose the customer before downloading ARM. Blueprint and review downloads are still available while you resolve findings.
 5. Under **Add persona**, choose **By task** to review a suggested access draft with an explanation of its role choices. The Azure suggestions refer to [Azure built-in roles](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles) and [Lighthouse eligible authorizations](https://learn.microsoft.com/en-us/azure/lighthouse/how-to/create-eligible-authorizations). The directory suggestion refers to [Partner Center's GDAP role guidance](https://learn.microsoft.com/en-us/partner-center/customers/gdap-least-privileged-roles-by-task).
 
-Customer profiles represent planning exclusions within the same base settings and supported scope. Provider roles are assigned to groups, so a role can remain in the customer plan through another persona sharing the group or through a nested membership path. Customer review flags both patterns for verification in the intended workloads. Use the customer scope to check the per-customer GDAP group limit.
+Customer profiles record the plan for each customer within the same base settings and supported scope. Provider roles are assigned to groups, so a role can remain in the customer plan through another persona sharing the group or through a nested membership path. Customer review flags both patterns for verification in the intended workloads. Use the customer scope to check the per-customer GDAP group limit.
 
 ### Customer access policies
 
@@ -173,7 +152,7 @@ For UK and US customers, **Add policy from preset** includes UK-based SC, US-bas
 
 Use **Direct staff eligibility** on each group to record the countries and assurances that apply to everyone assigned directly to that group, including users who can activate PIM membership. Choose **Nested groups only** for a boundary group with no direct staff assignments. For each restricted audience, the review checks every retained provider-mapped group and its nested groups. Missing and broader declarations appear as errors with the affected group path and block the customer’s Lighthouse template export.
 
-These checks assess the design recorded in the blueprint. Keep individual eligibility and vetting records in the appropriate staff systems and confirm real group membership separately. Full blueprint YAML and JSON keep all customer profiles, policies and exclusions. A customer YAML download keeps the selected profile, policy and relevant assurance definitions. The exclusions are already applied. Re-import the file and select its customer in **Access review** to review the scoped design.
+These checks assess the design recorded in the blueprint. Keep individual eligibility and vetting records in the appropriate staff systems and confirm real group membership separately. Full blueprint YAML and JSON keep all customer profiles, policies and access selections. A customer YAML download keeps the resolved access, selected profile, policy and relevant assurance definitions. Re-import the file and select its customer in **Access review** to review the scoped design.
 
 Run all checks with:
 
@@ -195,11 +174,15 @@ Validate every role, principal, scope and policy with the customer and current M
 
 ## Native document
 
-The initial schema is `accessblueprint.dev/v1alpha1` with kind `MSPAccessBlueprint`. A blueprint contains:
+New exports use `accessblueprint.dev/v1` with kind `MSPAccessBlueprint`. Version 1 imports existing `v1alpha1` blueprints and preserves their customer access settings. Any blueprint exported from this release uses the new format. Open those exports in MSP Access Blueprint 1.0.0 or later. The older app rejects the new format because it cannot interpret explicit customer access selections.
+
+The browser loads a legacy autosave if there is no current autosave. It writes upgrades to the version 1 storage key and leaves the legacy autosave available to older builds.
+
+A blueprint contains:
 
 ```text
 metadata + export settings
-├── customer profiles (optional access policy and persona or mapping exclusions)
+├── customer profiles (optional policy, explicit access selections or inherited access with exclusions)
 ├── access policies (editable names and staff requirements)
 └── personas
     ├── referenced Entra groups and PIM intent
@@ -208,7 +191,7 @@ metadata + export settings
     └── Azure Lighthouse group-to-Azure-role assignments
 ```
 
-See [the fictional YAML sample](public/samples/fictional-blueprint.yaml). The importer performs shape checks and the validator reports semantic findings. The alpha schema can change before v1.
+See [the fictional YAML sample](public/samples/fictional-blueprint.yaml). The importer checks document structure and the validator reports access and export findings.
 
 ## Architecture decision: TypeScript before .NET
 
@@ -247,7 +230,7 @@ docs/hosting.md             static builds and Azure App Service ZIP deployment
 ## Project policy
 
 - The repository includes the [MIT licence](LICENSE). Contributors must have the right to publish their submissions.
-- Contributions must be clean-room and based on public documentation or wholly fictional examples.
+- Use public documentation or publication-approved reference designs. Use fictional identifiers in bundled profiles.
 - No CIPP source code is included or copied. CIPP names here describe interoperability intent only.
 - No telemetry is included.
 - Security reports should follow [SECURITY.md](SECURITY.md).

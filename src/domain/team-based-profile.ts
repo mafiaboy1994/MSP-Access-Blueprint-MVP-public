@@ -1,43 +1,43 @@
 import { defaultAccessPolicies, policyCriteria } from "./access-policies";
-import { createBlankBlueprint } from "./blueprint-profiles";
+import { createBlankBlueprint } from "./blank-blueprint";
 import { findGdapRole, LIGHTHOUSE_ROLES } from "./catalogs";
-import type { AccessGroup, AccessLevel, Blueprint, Persona, PimSettings, StaffCriteria } from "./types";
+import { explicitCustomerAccess } from "./customers";
+import { exampleTeamBundles } from "./example-team-bundles";
+import { addExampleApprovers, createSharedExampleGroups, createScopedExampleGroups } from "./example-provider-groups";
+import type { AccessGroup, AccessLevel, Blueprint, CustomerAccessPolicy, Persona, PimSettings, StaffCriteria } from "./types";
 
 const audiences = [
   { id: "standard", name: "Standard", policyId: "policy-approved-staff" },
-  { id: "restricted", name: "Restricted", policyId: "policy-uk-staff" },
+  { id: "restricted", name: "UK-based", policyId: "policy-uk-staff" },
   { id: "secure", name: "Secure", policyId: "policy-uk-sc-staff" }
 ] as const;
 
 const coverageLevels = ["Core", "Operations", "Security"] as const;
-const lighthouseCoverage = {
-  Reader: "Core",
-  "Monitoring Reader": "Core",
-  "Security Reader": "Core",
-  "Cost Management Reader": "Core",
-  "Support Request Contributor": "Core",
-  "Monitoring Contributor": "Operations",
-  "Virtual Machine Contributor": "Operations",
-  "Backup Contributor": "Operations",
-  "Network Contributor": "Operations",
-  "Microsoft Sentinel Reader": "Security",
-  "Microsoft Sentinel Responder": "Security",
-  "Microsoft Sentinel Playbook Operator": "Security",
-  "Microsoft Sentinel Contributor": "Security"
-} as const satisfies Record<string, (typeof coverageLevels)[number]>;
-
-type AzureRole = keyof typeof lighthouseCoverage;
+const azureRoles = [
+  "Reader", "Monitoring Reader", "Security Reader", "Cost Management Reader", "Support Request Contributor",
+  "Monitoring Contributor", "Virtual Machine Contributor", "Backup Contributor", "Network Contributor", "Contributor",
+  "Microsoft Sentinel Reader", "Microsoft Sentinel Responder", "Microsoft Sentinel Playbook Operator", "Microsoft Sentinel Contributor"
+] as const;
+type AzureRole = (typeof azureRoles)[number];
 type Tier = "Reader" | "Operator" | "Engineer" | "Admin";
 
 interface Bundle {
   name: string;
   tier: Tier;
-  cipp?: "Reader" | "Operator" | "Admin";
+  coverage?: (typeof coverageLevels)[number];
+  cipp?: "Reader" | "Operator" | "Admin" | "Billing" | "Voice Reader";
   gdap?: readonly string[];
+  directGdap?: string;
   lighthouse?: readonly AzureRole[];
+  description?: string;
 }
 
-const teams: { name: string; bundles: Bundle[] }[] = [
+export interface ServiceTeam {
+  name: string;
+  bundles: Bundle[];
+}
+
+export const teams: ServiceTeam[] = [
   { name: "Service Desk", bundles: [
     { name: "Reader", tier: "Reader", cipp: "Reader", gdap: ["Directory Readers", "Reports Reader"], lighthouse: ["Reader", "Monitoring Reader"] },
     { name: "Operator", tier: "Operator", cipp: "Operator", gdap: ["Helpdesk Administrator", "Service Support Administrator"], lighthouse: ["Support Request Contributor"] },
@@ -84,10 +84,18 @@ const disabledPim: PimSettings = { enabled: false, activationHours: 1, requireAp
 
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-function createTeamAudience(audience: (typeof audiences)[number]) {
-  const policy = structuredClone(defaultAccessPolicies.find(({ id }) => id === audience.policyId)!);
+export function createTeamAudience(
+  audience: { id: string; name: string; policyId: string },
+  options: {
+    teams?: ServiceTeam[];
+    policy?: CustomerAccessPolicy;
+    pim?: (bundle: Bundle, team: ServiceTeam) => Partial<PimSettings>;
+  } = {}
+) {
+  const policy = structuredClone(options.policy ?? defaultAccessPolicies.find(({ id }) => id === audience.policyId)!);
   const { countryCodes, assuranceIds } = policyCriteria(policy);
   const groups = new Map<string, AccessGroup>();
+  const coverageByPersona = new Map<string, NonNullable<Bundle["coverage"]>>();
 
   function group(suffix: string, accessLevel: AccessLevel, description: string, staff?: StaffCriteria, pim = disabledPim) {
     const id = `grp-team-${audience.id}-${slug(suffix)}`;
@@ -102,13 +110,13 @@ function createTeamAudience(audience: (typeof audiences)[number]) {
     return created;
   }
 
-  const personas = teams.flatMap((team) => team.bundles.map((bundle): Persona => {
+  const personas = (options.teams ?? teams).flatMap((team) => team.bundles.map((bundle): Persona => {
     const name = `${team.name} · ${bundle.name}`;
     const suffix = `${team.name}-${bundle.name}`;
     const accessLevel = accessLevels[bundle.tier];
     const staff = group(`PIM-${suffix}`, accessLevel, `Eligible staff membership for ${name}.`, { countryCodes, assuranceIds }, {
       enabled: true, activationHours: activationHours[bundle.tier], requireApproval: bundle.tier !== "Reader",
-      requireMfa: true, requireJustification: true
+      requireMfa: true, requireJustification: true, ...options.pim?.(bundle, team)
     });
     const groupIds = [staff.id];
 
@@ -126,56 +134,72 @@ function createTeamAudience(audience: (typeof audiences)[number]) {
       const groupId = nest(target, gdapBundle);
       return { id: `gdap-${slug(role)}`, groupId, role, roleTemplateId: findGdapRole({ role })!.templateId };
     }) : [];
+    if (bundle.directGdap) {
+      const role = bundle.directGdap;
+      gdap.push({ id: `gdap-${slug(role)}`, groupId: staff.id, role, roleTemplateId: findGdapRole({ role })!.templateId });
+    }
     const lighthouse = (bundle.lighthouse ?? []).map((roleName) => {
       const target = group(`Azure-${roleName}`, accessLevel, `Shared Azure Lighthouse group for ${roleName}.`);
       const groupId = nest(target, staff);
       const roleDefinitionId = LIGHTHOUSE_ROLES.find(({ name, supported }) => supported && name === roleName)!.roleDefinitionId;
       return { id: `azure-${slug(roleName)}`, groupId, roleName, roleDefinitionId, access: "permanent" as const };
     });
+    const cippRead = bundle.cipp === "Reader" || bundle.cipp === "Voice Reader";
     const cipp = bundle.cipp && {
-      groupId: nest(group(`CIPP-${bundle.cipp}`, accessLevels[bundle.cipp], `Example CIPP ${bundle.cipp} application group.`), staff),
+      groupId: nest(group(`CIPP-${bundle.cipp}`, cippRead ? "Reader" : bundle.cipp === "Admin" ? "Administrator" : "Operator",
+        `Example CIPP ${bundle.cipp} application group. Verify allowed actions and customer scope in CIPP.`), staff),
       customRole: `Example CIPP ${bundle.cipp}`
     };
 
+    if (bundle.coverage) coverageByPersona.set(`persona-team-${audience.id}-${slug(suffix)}`, bundle.coverage);
     return {
       id: `persona-team-${audience.id}-${slug(suffix)}`, name: `${name} · ${audience.name}`,
-      description: `Independent PIM activation for ${name} under the ${policy.name} policy.`,
+      description: bundle.description ?? `Independent PIM activation for ${name} under the ${policy.name} policy.`,
       accessLevel, groupIds, gdap, lighthouse, ...(cipp && { cipp })
     };
   }));
-  return { audience, policy, groups: [...groups.values()], personas };
+  return { audience, policy, groups: [...groups.values()], personas, coverageByPersona };
 }
 
 export function createTeamBasedBlueprint(): Blueprint {
   const blueprint = createBlankBlueprint();
-  const plans = audiences.map(createTeamAudience);
-  const personas = plans.flatMap((plan) => plan.personas);
+  const plans = audiences.map((audience) => {
+    const plan = createTeamAudience(audience, { teams: exampleTeamBundles });
+    const provider = createScopedExampleGroups(`team-${audience.id}`, audience.name, plan.policy);
+    const groups = [...plan.groups, ...provider.groups];
+    addExampleApprovers(groups, `team-${audience.id}`, audience.name, policyCriteria(plan.policy), (group) =>
+      group.id.includes("-csp-") ? "CSP provisioning" : group.accessLevel === "Administrator" ? "Privileged access" : "Service");
+    return { ...plan, groups, personas: [...plan.personas, ...provider.personas] };
+  });
+  const shared = createSharedExampleGroups(plans.flatMap(({ groups }) => groups));
+  addExampleApprovers(shared.groups, "platform", "Platform", { countryCodes: [], assuranceIds: [] }, () => "Platform administration");
   return {
     ...blueprint,
     metadata: {
       ...blueprint.metadata,
       name: "team-based-msp-example",
-      description: "Fictional managed services design with separate team access bundles, PIM activation, and customer coverage."
+      description: "Fictional managed service with task-based team activations and explicit coverage per customer."
     },
     settings: { ...blueprint.settings, offerName: "Example Team-based Managed Service" },
-    groups: plans.flatMap((plan) => plan.groups),
-    personas,
+    groups: [...plans.flatMap((plan) => plan.groups), ...shared.groups],
+    personas: [...plans.flatMap((plan) => plan.personas), ...shared.personas],
     accessPolicies: plans.map(({ policy }) => policy),
-    customerProfiles: plans.flatMap(({ audience, policy, personas: scopedPersonas }) => {
-      const included = new Set(scopedPersonas.map(({ id }) => id));
-      return coverageLevels.map((coverage, index) => {
+    customerProfiles: plans.flatMap(({ audience, policy, personas, coverageByPersona }) =>
+      coverageLevels.map((coverage, index) => {
         const coverageIncluded = new Set(coverageLevels.slice(0, index + 1));
+        const included = personas.filter(({ id }) => {
+          const required = coverageByPersona.get(id);
+          return required !== undefined && coverageIncluded.has(required);
+        });
         return {
           id: `customer-team-${audience.id}-${slug(coverage)}`,
           name: `Example customer · ${audience.name} · ${coverage}`,
-          description: `Uses the ${policy.name} staff policy and the ${coverage} Azure service coverage.`,
+          description: `Uses the ${policy.name} staff policy and the ${coverage} managed service coverage.`,
           accessPolicyId: policy.id,
-          excludedPersonaIds: personas.filter(({ id }) => !included.has(id)).map(({ id }) => id),
-          excludedMappings: scopedPersonas.flatMap(({ id: personaId, lighthouse }) => lighthouse
-            .filter(({ roleName }) => !coverageIncluded.has(lighthouseCoverage[roleName as AzureRole]))
-            .map(({ id }) => ({ personaId, provider: "Lighthouse" as const, id })))
+          accessSelection: explicitCustomerAccess(included),
+          excludedPersonaIds: [],
+          excludedMappings: []
         };
-      });
-    })
+      }))
   };
 }

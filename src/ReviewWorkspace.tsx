@@ -1,14 +1,14 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import {
   accessDescription, accessReviewMarkdown, buildAccessReview, compareBlueprints, createCustomerBlueprintExport, createLighthouseTemplate,
-  currentOverrides, customerPolicyFindings, defaultAccessPolicies, describePolicyCriteria, gdapSetupRoutes, lighthouseAccessNote,
+  currentOverrides, customerIncludesPersona, customerPolicyFindings, defaultAccessPolicies, describePolicyCriteria, explicitCustomerAccess, gdapSetupRoutes, lighthouseAccessNote,
   lighthouseExportBlocker, listAccessPolicies, listPersonaMappings, listStaffAssurances,
   makeId, mappingKey, parseBlueprint, policyCriteria, resolveCustomerBlueprint,
-  serializeBlueprint, sharedAccessFindings, validateBlueprint, validationCounts,
+  selectedMapping, serializeBlueprint, sharedAccessFindings, staleCustomerReferences, validateBlueprint, validationCounts,
   type Blueprint, type CustomerAccessPolicy, type CustomerProfile
 } from "./domain";
 import { CountryAssuranceFields, StaffCriteriaFields } from "./StaffCriteriaFields";
-import { GdapSetupChecklist } from "./GdapSetupChecklist";
+import { CustomerSetupChecklist } from "./CustomerSetupChecklist";
 
 export interface ComparisonBaseline {
   blueprint: Blueprint;
@@ -236,12 +236,14 @@ export function CustomersWorkspace({ blueprint, onChange, selectedId, onSelect, 
     const id = makeId("customer");
     onChange({
       ...blueprint,
-      customerProfiles: [...profiles, { id, name: "New customer", description: "", excludedPersonaIds: [], excludedMappings: [] }]
+      customerProfiles: [...profiles, {
+        id, name: "New customer", description: "", accessSelection: explicitCustomerAccess([]), excludedPersonaIds: [], excludedMappings: []
+      }]
     });
     onSelect(id);
   };
   const removeProfile = () => {
-    if (!profile || !window.confirm(`Remove the ${profile.name || "unnamed"} customer profile and its exclusions?`)) return;
+    if (!profile || !window.confirm(`Remove the ${profile.name || "unnamed"} customer profile and its access selections?`)) return;
     const remaining = profiles.filter(({ id }) => id !== profile.id);
     onChange({ ...blueprint, customerProfiles: remaining });
     onSelect(remaining[0]?.id ?? "");
@@ -252,11 +254,11 @@ export function CustomersWorkspace({ blueprint, onChange, selectedId, onSelect, 
     [blueprint, profile]
   );
   const validOverrides = profile ? currentOverrides(blueprint, profile) : undefined;
-  const hasStale = profile && validOverrides &&
-    profile.excludedPersonaIds.length + profile.excludedMappings.length !== validOverrides.excludedPersonaIds.length + validOverrides.excludedMappings.length;
+  const hasStale = profile && validOverrides && staleCustomerReferences(profile, validOverrides) > 0;
+  const selection = profile?.accessSelection;
 
   return <div className="review-stack">
-    <WorkspaceHeading title="Customer profiles" detail="Each profile inherits the base blueprint. Clear a checkbox to exclude a persona or its mapping for this customer.">
+    <WorkspaceHeading title="Customer profiles" detail="Choose the personas and provider mappings each customer needs.">
       <button type="button" className="button primary" onClick={addProfile}>Add customer</button>
     </WorkspaceHeading>
     <AccessPolicyEditor blueprint={blueprint} onChange={onChange} />
@@ -277,6 +279,14 @@ export function CustomersWorkspace({ blueprint, onChange, selectedId, onSelect, 
           {selectedPolicy && <small>Required audience · {describePolicyCriteria(policyCriteria(selectedPolicy), listStaffAssurances(blueprint))}</small>}
         </label>
         <label className="field field-wide"><span>Profile notes</span><textarea rows={2} value={profile.description} onChange={(event) => update({ description: event.target.value })} /></label>
+        <div className="field-wide">
+          <p>{selection ? "This profile includes only the selected personas and provider mappings."
+            : "This profile inherits new personas and mappings from the base blueprint."}</p>
+          {!selection && <button type="button" className="button secondary" onClick={() => update({
+            accessSelection: explicitCustomerAccess(resolveCustomerBlueprint(blueprint, profile).personas),
+            excludedPersonaIds: [], excludedMappings: []
+          })}>Keep current access as an explicit selection</button>}
+        </div>
         <div className="review-actions field-wide">
           <button type="button" className="button primary" onClick={() => onReview(profile.id)}>Review customer access</button>
           <button type="button" className="button ghost danger-text" onClick={removeProfile}>Remove profile</button>
@@ -288,33 +298,45 @@ export function CustomersWorkspace({ blueprint, onChange, selectedId, onSelect, 
       </section>}
       {(hasStale || shared.length > 0) && <section className="panel review-panel review-warning" aria-live="polite">
         <h2>Customer findings</h2>
-        {hasStale && <p>Some saved exclusions refer to deleted personas or mappings. New mappings inherit base access when added. <button className="button ghost" type="button" onClick={() => update(validOverrides)}>Clear stale exclusions</button></p>}
+        {hasStale && <p>Some saved access selections refer to unavailable personas or mappings. <button className="button ghost" type="button" onClick={() => update(validOverrides)}>Clear unavailable selections</button></p>}
         {shared.length > 0 && <ul>{shared.map((detail) => <li key={detail}>{detail}</li>)}</ul>}
       </section>}
       <section className="panel review-panel">
-        <h2>Inherited access</h2>
+        <h2>{selection ? "Selected access" : "Inherited access"}</h2>
         {blueprint.personas.length === 0 && <p className="review-empty">Add a persona in the Designer to configure customer access.</p>}
         <div className="customer-personas">
           {blueprint.personas.map((persona) => {
-            const included = !profile.excludedPersonaIds.includes(persona.id);
+            const included = customerIncludesPersona(profile, persona.id);
             const mappings = listPersonaMappings(persona);
             return <fieldset className="customer-persona" key={persona.id}>
               <legend>{persona.name}</legend>
               <label className="review-checkbox">
-                <input type="checkbox" aria-label={`Include ${persona.name}`} checked={included} onChange={(event) => update({
-                  excludedPersonaIds: event.target.checked ? profile.excludedPersonaIds.filter((id) => id !== persona.id) : [...profile.excludedPersonaIds, persona.id]
-                })} />
+                <input type="checkbox" aria-label={`Include ${persona.name}`} checked={included} onChange={(event) => {
+                  const checked = event.target.checked;
+                  const excludedPersonaIds = profile.excludedPersonaIds.filter((id) => id !== persona.id);
+                  update(selection ? {
+                    accessSelection: { ...selection, personaIds: [...selection.personaIds.filter((id) => id !== persona.id), ...(checked ? [persona.id] : [])] },
+                    excludedPersonaIds
+                  } : { excludedPersonaIds: checked ? excludedPersonaIds : [...excludedPersonaIds, persona.id] });
+                }} />
                 <span><strong>Include persona</strong><small>{persona.accessLevel} · {persona.groupIds.length} groups</small></span>
               </label>
               {mappings.map((mapping) => {
                 const key = mappingKey(mapping);
-                const configured = !profile.excludedMappings.some((item) => mappingKey(item) === key);
+                const selected = selectedMapping(mapping);
+                const configured = (selection?.mappings.some((item) => mappingKey(item) === key && item.assignmentKey === selected.assignmentKey) ?? true) &&
+                  !profile.excludedMappings.some((item) => mappingKey(item) === key);
                 return <label className="review-checkbox customer-mapping" key={key}>
-                  <input type="checkbox" checked={included && configured} disabled={!included} onChange={(event) => update({
-                    excludedMappings: event.target.checked
-                      ? profile.excludedMappings.filter((item) => mappingKey(item) !== key)
-                      : [...profile.excludedMappings, { personaId: mapping.personaId, provider: mapping.provider, id: mapping.id }]
-                  })} />
+                  <input type="checkbox" checked={included && configured} disabled={!included} onChange={(event) => {
+                    const checked = event.target.checked;
+                    const { personaId, provider, id } = mapping;
+                    const reference = { personaId, provider, id };
+                    const excludedMappings = profile.excludedMappings.filter((item) => mappingKey(item) !== key);
+                    update(selection ? {
+                      accessSelection: { ...selection, mappings: [...selection.mappings.filter((item) => mappingKey(item) !== key), ...(checked ? [selected] : [])] },
+                      excludedMappings
+                    } : { excludedMappings: checked ? excludedMappings : [...excludedMappings, reference] });
+                  }} />
                   <span><strong>{mapping.provider} · {mapping.role}</strong><small>{groups.get(mapping.groupId) ?? mapping.groupId} · {accessDescription(mapping)}</small></span>
                 </label>;
               })}
@@ -323,7 +345,7 @@ export function CustomersWorkspace({ blueprint, onChange, selectedId, onSelect, 
           })}
         </div>
       </section>
-    </> : <div className="panel review-panel"><p className="review-empty">Add your first customer profile to review exceptions to the base blueprint.</p></div>}
+    </> : <div className="panel review-panel"><p className="review-empty">Add a customer profile to choose its access.</p></div>}
   </div>;
 }
 
@@ -349,6 +371,8 @@ export function AccessReviewWorkspace({ blueprint, scope, onScope, download }: {
   const hasGdap = report.mappings.some(({ provider }) => provider === "GDAP");
   const hasLighthouse = report.mappings.some((mapping) => mapping.provider === "Lighthouse");
   const lighthouseBlocker = lighthouseExportBlocker(report.model, report.findings);
+  const armExport = useMemo(() => profile && !lighthouseBlocker ? createLighthouseTemplate(report.model) : undefined,
+    [profile, lighthouseBlocker, report.model]);
   const exportVisual = async () => {
     setVisualExportError(false);
     try {
@@ -359,9 +383,8 @@ export function AccessReviewWorkspace({ blueprint, scope, onScope, download }: {
     }
   };
   const exportArm = () => {
-    if (lighthouseBlocker) return;
-    const result = createLighthouseTemplate(report.model);
-    download(`${JSON.stringify(result.template, null, 2)}\n`, `${baseName}.lighthouse.template.json`, "application/json");
+    if (!armExport) return;
+    download(`${JSON.stringify(armExport.template, null, 2)}\n`, `${baseName}.lighthouse.template.json`, "application/json");
   };
   return <div className="review-stack">
     <WorkspaceHeading title="Access review" detail="Review planned access for the base blueprint or a customer profile.">
@@ -383,13 +406,23 @@ export function AccessReviewWorkspace({ blueprint, scope, onScope, download }: {
       {profile && <div className="review-actions">
         <button className="button secondary" type="button" onClick={() => download(serializeBlueprint(createCustomerBlueprintExport(blueprint, profile), "yaml"), `${baseName}.yaml`, "application/yaml")}>Download customer YAML</button>
         <button className="button secondary" type="button" disabled={Boolean(lighthouseBlocker)} onClick={exportArm}
-          aria-describedby={lighthouseBlocker ? "customer-lighthouse-blocker" : undefined}>Download customer Lighthouse template</button>
+          aria-describedby={lighthouseBlocker ? "customer-lighthouse-blocker" : armExport?.separateWork.length ? "customer-lighthouse-separate-work" : undefined}>
+          {armExport?.separateWork.length ? "Download Lighthouse template for supported access" : "Download customer Lighthouse template"}
+        </button>
       </div>}
       {profile && lighthouseBlocker && <p className="review-note" id="customer-lighthouse-blocker">{lighthouseBlocker}</p>}
+      {!!armExport?.separateWork.length && <details className="review-note">
+        <summary id="customer-lighthouse-separate-work">Review {armExport.separateWork.length} access items that need separate setup</summary>
+        <ul>{armExport.separateWork.map(({ group, role, detail }) => (
+          <li key={JSON.stringify([group, role, detail])}><strong>{group}</strong> · {detail}</li>
+        ))}</ul>
+      </details>}
       {report.staffPolicy && <p className="review-note"><strong>Customer access policy</strong> · {report.staffPolicy}</p>}
       {report.scopeNotes && <p className="review-note">{report.scopeNotes}</p>}
       <p className="review-note">Provider roles apply to the assigned group wherever it is reused. Confirm actual group membership separately.</p>
     </section>
+    <CustomerSetupChecklist profileId={profile?.id} review={report}
+      onDownload={(content) => download(content, `${baseName}.customer-setup-checklist.md`, "text/markdown")} />
     <section className="panel review-panel provider-review">
       <h2>Provider mappings</h2>
       <ReviewTable headings={["Persona", "Group", "Provider", "Role", "Access and activation", "Group also used by"]}
@@ -404,8 +437,6 @@ export function AccessReviewWorkspace({ blueprint, scope, onScope, download }: {
         </div>)}</dl>
       </details>}
     </section>
-    {profile && <GdapSetupChecklist key={profile.id} review={report}
-      onDownload={(content, route) => download(content, `${baseName}.${route}.gdap-checklist.md`, "text/markdown")} />}
     <section className="panel review-panel">
       <h2>Personas</h2>
       <ReviewTable headings={["Persona", "Purpose", "Level", "Partner groups"]}

@@ -1,6 +1,7 @@
 import { findGdapRole, findLighthouseRole } from "./catalogs";
 import { customerPolicyFindings, groupStaffEligibility, listAccessPolicies, listStaffAssurances, policyCriteria, policyCriteriaProblems, staffCriteriaProblems } from "./access-policies";
-import { currentOverrides } from "./customers";
+import { currentOverrides, resolveCustomerBlueprint, staleCustomerReferences } from "./customers";
+import { planLighthouseAuthorization } from "./lighthouse-authorization";
 import { listPersonaMappings, mappingKey } from "./mappings";
 import { API_VERSION, BLUEPRINT_KIND, type Blueprint, type LighthouseAssignment } from "./types";
 
@@ -75,17 +76,21 @@ export function validateBlueprint(blueprint: Blueprint): ValidationIssue[] {
     if (profile.accessPolicyId && !policies.some(({ id }) => id === profile.accessPolicyId)) {
       add("error", "Customer policy", "Customer access policy is missing", `${profile.name} references an unavailable policy.`, `customerProfiles.${profile.id}.accessPolicyId`);
     }
-    const stale = profile.excludedPersonaIds.length + profile.excludedMappings.length - current.excludedPersonaIds.length - current.excludedMappings.length;
+    const stale = staleCustomerReferences(profile, current);
     if (stale) {
-      add("warning", "Blueprint", "Customer overrides reference removed items", `${profile.name} has ${stale} unavailable exclusion(s). Review the profile before exporting customer access.`, `customerProfiles.${profile.id}`);
+      add("warning", "Blueprint", "Customer overrides reference removed items", `${profile.name} has ${stale} unavailable access selection(s). Review the profile before exporting customer access.`, `customerProfiles.${profile.id}`);
     }
   }
   const [wholeBlueprintProfile] = blueprint.customerProfiles ?? [];
   if (blueprint.customerProfiles?.length === 1 && wholeBlueprintProfile &&
       !wholeBlueprintProfile.excludedPersonaIds.length && !wholeBlueprintProfile.excludedMappings.length) {
-    // A single profile without exclusions applies to the base too, including after a scoped YAML import.
-    issues.push(...customerPolicyFindings(blueprint, wholeBlueprintProfile, blueprint)
-      .filter(({ path }) => path?.startsWith("groups.")));
+    const scoped = resolveCustomerBlueprint(blueprint, wholeBlueprintProfile);
+    const coversBase = scoped.personas.length === blueprint.personas.length &&
+      scoped.personas.flatMap(listPersonaMappings).length === blueprint.personas.flatMap(listPersonaMappings).length;
+    if (coversBase) {
+      issues.push(...customerPolicyFindings(blueprint, wholeBlueprintProfile, blueprint)
+        .filter(({ path }) => path?.startsWith("groups.")));
+    }
   }
   const normalizedNames = new Map<string, string>();
   for (const group of blueprint.groups) {
@@ -116,6 +121,22 @@ export function validateBlueprint(blueprint: Blueprint): ValidationIssue[] {
     }
     if (group.pim.enabled && group.membershipType === "dynamic") {
       add("error", "PIM", "Dynamic groups cannot be managed by PIM for Groups", `${group.name} must use assigned membership or have group PIM disabled.`, path);
+    }
+    if (group.pim.enabled) {
+      for (const field of ["eligibilityDays", "approvalTimeoutDays", "activeAssignmentDays"] as const) {
+        const days = group.pim[field];
+        if (days !== undefined && (!Number.isInteger(days) || days < 1)) {
+          add("error", "PIM", "Invalid PIM duration", "Enter a positive number of whole days.", `${path}.pim.${field}`);
+        }
+      }
+      if (group.pim.requireApproval && !group.pim.approverGroupId) {
+        add("warning", "PIM", "PIM approval setup incomplete", `Select a separate approver group for ${group.name} and verify its approvers in Entra.`, `${path}.pim.approverGroupId`);
+      } else if (group.pim.approverGroupId && (!groupsById.has(group.pim.approverGroupId) || group.pim.approverGroupId === group.id)) {
+        add("error", "PIM", "Invalid PIM approver group", "Select a separate existing group for approvers.", `${path}.pim.approverGroupId`);
+      }
+    }
+    if (group.pim.policyUnrecorded) {
+      add("warning", "PIM", "PIM policy unrecorded", `Confirm the activation controls for ${group.name} before granting membership.`, `${path}.pim`);
     }
     for (const nestedId of group.nestedGroupIds) {
       if (!groupsById.has(nestedId)) {
@@ -161,6 +182,7 @@ export function validateBlueprint(blueprint: Blueprint): ValidationIssue[] {
   const eligibleByRole = new Map<string, { signature: string; assignment: LighthouseAssignment }>();
   const gdapGroups = new Set<string>();
   const lighthouseAssignments = blueprint.personas.flatMap((persona) => persona.lighthouse);
+  const managedIdentityLists = new Map<string, string>();
 
   for (const persona of blueprint.personas) {
     const personaPath = `personas.${persona.id}`;
@@ -234,10 +256,21 @@ export function validateBlueprint(blueprint: Blueprint): ValidationIssue[] {
       if (role && role.name.toLowerCase() !== assignment.roleName.trim().toLowerCase()) {
         add("warning", "Lighthouse", "Role name differs from definition ID", `The selected ID identifies ${role.name}. The review uses that role.`, `${personaPath}.lighthouse`);
       }
-      if (!role) {
-        add("error", "Lighthouse", "Role is outside the role catalogue", `${assignment.roleName} is excluded from template export. Select a documented built-in role.`, `${personaPath}.lighthouse`);
-      } else if (!role.supported) {
-        add("error", "Lighthouse", "Unsupported Lighthouse role", role.reason ?? `${role.name} is not supported.`, `${personaPath}.lighthouse`);
+      const auth = planLighthouseAuthorization(assignment);
+      if (auth.error) {
+        add("error", "Lighthouse", role ? "Unsupported Lighthouse role" : "Role is outside the role catalogue", auth.error, `${personaPath}.lighthouse`);
+      }
+      if (auth.separateWork) {
+        add("warning", "Lighthouse", "Separate access setup required", `${group?.name ?? assignment.groupId}. ${auth.separateWork}`, `${personaPath}.lighthouse`);
+      }
+      if (auth.authorization?.delegatedRoleDefinitionIds) {
+        const signature = JSON.stringify(auth.authorization.delegatedRoleDefinitionIds);
+        const previous = managedIdentityLists.get(assignment.groupId);
+        if (previous && previous !== signature) {
+          add("error", "Lighthouse", "Conflicting managed identity allow-lists",
+            "Use one reviewed set of delegated role definitions per group in a customer plan.", `${personaPath}.lighthouse`);
+        }
+        managedIdentityLists.set(assignment.groupId, signature);
       }
 
       if (assignment.access === "eligible") {
